@@ -205,30 +205,37 @@ byId('tank').addEventListener('pointerdown', event => {
  if (event.button === 0) knockGlass(event);
 });
 function swim(now) {
+ const reacting = knock && now - knock.start < 2000;
  if (!reducedMotion.matches) {
   const tank = byId('tank');
   for (const button of byId('swimmers').children) {
    const index = Number(button.dataset.fish);
-   const angle = now / (2100 + index * 290) + index * 2.4;
+   const period = 2100 + index * 290;
+   const angle = now / period + index * 2.4;
    const width = tank.clientWidth - button.offsetWidth;
    const height = tank.clientHeight - button.offsetHeight;
    let x = (0.5 + 0.47 * Math.sin(angle)) * width;
    let y = (0.43 + 0.13 * Math.sin(angle * 1.7 + index) + (index - 2) * 0.09) * height;
-   const previous = positions.get(index) ?? {x,y};
-   let speed = 0.09;
-   if (knock && now - knock.start < 2400) {
-    const scared = knock.scared === index;
+   const previous = positions.get(index) ?? {x,y,time:now};
+   const scared = reacting && knock.scared === index;
+   if (reacting) {
     const offset = index * Math.PI * 2 / species.length;
     const targetX = scared ? (knock.x < tank.clientWidth / 2 ? width : 0) : knock.x - button.offsetWidth / 2 + 42 * Math.cos(offset);
     const targetY = scared ? (knock.y < tank.clientHeight / 2 ? height * 0.85 : height * 0.15) : knock.y - button.offsetHeight / 2 + 34 * Math.sin(offset);
     x = Math.max(0, Math.min(width, targetX));
     y = Math.max(0, Math.min(height, targetY));
-    speed = scared ? 0.10 : 0.025;
    }
-   x = previous.x + (x - previous.x) * speed;
-   y = previous.y + (y - previous.y) * speed;
+   const elapsed = Math.max(0, Math.min(50, now - previous.time));
+   const dx = x - previous.x;
+   const dy = y - previous.y;
+   // Derivatives of the normal cruising path bound its speed in pixels per millisecond.
+   const cruiseSpeed = Math.hypot(0.47 * width, 0.13 * 1.7 * height) / period;
+   const maxStep = cruiseSpeed * elapsed * (scared ? 1.25 : 1);
+   const fraction = Math.min(1 - Math.exp(-elapsed / 100), maxStep / (Math.hypot(dx,dy) || 1));
+   x = previous.x + dx * fraction;
+   y = previous.y + dy * fraction;
    const direction = Math.abs(x - previous.x) < 0.02 ? previous.direction ?? 1 : Math.sign(x - previous.x);
-   positions.set(index, {x,y,direction});
+   positions.set(index, {x,y,direction,time:now});
    button.style.left = `${x}px`;
    button.style.top = `${y}px`;
    button.firstElementChild.style.transform = `scaleX(${direction})`;
