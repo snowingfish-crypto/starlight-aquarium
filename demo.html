@@ -11,7 +11,9 @@ h1,h2,p{margin:0}h1{font-size:32px}h2{font-size:19px}small,.muted{color:#aebed1}
 main{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:16px}
 .panel{background:#131e2e;border:1px solid #31445b;border-radius:18px;padding:16px}
 .tank{height:380px;position:relative;overflow:hidden;border-radius:12px;background:radial-gradient(ellipse at 45% 0%,#2a6384,transparent 65%),linear-gradient(#173457,#081427);isolation:isolate}
-.tank.violet{background:radial-gradient(ellipse at 45% 0%,#77529c,transparent 65%),linear-gradient(#36234f,#18132f)}
+.tank{background:radial-gradient(ellipse at 45% 0%,var(--glow,#2a6384),transparent 68%),linear-gradient(var(--water,#173457),#081427)}
+select,input{font:inherit;color:inherit;background:#182c43;border:1px solid #48647e;border-radius:8px;padding:7px;max-width:100%}
+form,.shop{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}form input{width:135px}
 .sand{position:absolute;inset:auto -5% -30px;height:80px;border-radius:50%;background:#284355}
 .plants{position:absolute;inset:auto 0 10px;pointer-events:none;display:flex;align-items:end;justify-content:space-around;z-index:2}
 .plants i{width:24px;border-radius:80% 10% 80% 10%;background:linear-gradient(#52b993,#14434e);transform:rotate(-15deg);opacity:.85}
@@ -35,7 +37,8 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
    <button class="primary" data-action="feedAll">全缸投喂</button>
    <button data-action="clean">清理鱼缸</button>
    <button data-action="trim">修剪水草</button>
-   <button data-action="light">切换灯光</button>
+   <label>灯光 <select id="light"></select></label>
+   <label>饲料 <select id="food"></select></label>
   </div>
   <p class="info muted" id="water"></p>
   <p id="status" role="status">选一条鱼，看看它喜欢什么。</p>
@@ -44,9 +47,11 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
   <section class="panel"><h2>我的鱼</h2><div class="roster" id="roster"></div></section>
   <section class="panel">
    <h2 id="name"></h2><p class="muted" id="bio"></p><div id="stats"></div>
+   <form id="rename"><label>鱼名 <input id="fish-name" maxlength="16" required></label><button>保存</button></form>
    <div class="actions" id="care"><button data-action="feed">单独喂食</button><button data-action="play">一起玩</button></div>
    <div class="actions" id="return"><button data-action="invite">邀请回家</button></div>
   </section>
+  <section class="panel"><h2>食物商店</h2><p class="muted" id="credits"></p><div class="shop"><label>商品 <select id="product"></select></label><button data-action="buy">购买一份</button></div></section>
  </aside>
 </main>
 <script>
@@ -58,8 +63,18 @@ const species = [
  {name:'月芽', kind:'银月鱼', toy:'穿过小屋', color:'#f6dc94', x:9, y:47}
 ];
 const key = 'starlight-aquarium-demo-v1';
+const lights = [
+ ['红','#ad495a','#4b233a'], ['橙','#bf7341','#503329'], ['黄','#b39d4c','#44402d'],
+ ['绿','#3e9d71','#214438'], ['蓝','#2a6384','#173457'], ['靛','#555eb0','#272959'], ['紫','#77529c','#36234f']
+];
+const foods = [
+ {name:'通用颗粒', price:0}, {name:'红虫', price:3}, {name:'丰年虾', price:3},
+ {name:'海藻片', price:3}, {name:'水蚤', price:3}, {name:'虾肉粒', price:3}
+];
 const byId = id => document.getElementById(id);
 const clamp = value => Math.max(0, Math.min(100, value));
+const fishName = index => state.fish[index].name || species[index].name;
+const escapeHtml = name => name.replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 let selected = 0;
 let storageWorks = true;
 let state = {fish:species.map(() => ({food:85, mood:85, away:false})), clean:80, plants:55, violet:false, time:Date.now()};
@@ -67,6 +82,14 @@ try {
  const saved = JSON.parse(localStorage.getItem(key));
  if (saved?.fish?.length === species.length && Number.isFinite(saved.time)) state = saved;
 } catch { storageWorks = false; }
+state.light ??= state.violet ? 6 : 4;
+state.stock ??= foods.map((_, index) => index === 0 ? 5 : 0);
+state.credits ??= 18;
+state.foodChoice ??= 0;
+byId('light').innerHTML = lights.map(([name], i) => `<option value="${i}">${name}灯</option>`).join('');
+byId('light').value = state.light;
+byId('product').innerHTML = foods.map(({name,price}, i) => `<option value="${i}">${name} · ${price} 星币</option>`).join('');
+byId('fish-name').value = fishName(selected);
 
 function advance() {
  const now = Date.now();
@@ -89,7 +112,8 @@ function save() {
 }
 
 function fishButton(index) {
- const {name,color,x,y} = species[index];
+ const {color,x,y} = species[index];
+ const name = escapeHtml(fishName(index));
  return `<button class="fish" data-fish="${index}" aria-label="${name}" aria-pressed="${selected === index}" style="left:${x}%;top:${y}%;color:${color}">
  <svg viewBox="0 0 100 58" aria-hidden="true"><path fill="currentColor" d="M30 27 5 10Q0 29 5 48L30 32Z"/><path fill="currentColor" d="M18 29Q44 -3 76 15Q98 25 94 33Q68 61 30 42Z"/><path fill="#ffffff55" d="M44 30Q60 24 69 34L51 42Z"/><circle cx="79" cy="26" r="4" fill="#102034"/><circle cx="80" cy="25" r="1" fill="white"/></svg></button>`;
 }
@@ -103,36 +127,72 @@ function render() {
   swimmers.innerHTML = active;
   swimmers.dataset.content = active;
  }
- const roster = species.map(({name}, i) => `<button data-fish="${i}" aria-pressed="${selected === i}">${name}${state.fish[i].away ? ' · 离家' : ''}</button>`).join('');
+ const roster = species.map((_, i) => `<button data-fish="${i}" aria-pressed="${selected === i}">${escapeHtml(fishName(i))}${state.fish[i].away ? ' · 离家' : ''}</button>`).join('');
  if (byId('roster').dataset.content !== roster) {
   byId('roster').innerHTML = roster;
   byId('roster').dataset.content = roster;
  }
- byId('tank').classList.toggle('violet', state.violet);
+ const [lamp,glow,water] = lights[state.light];
+ byId('tank').style.setProperty('--glow', glow);
+ byId('tank').style.setProperty('--water', water);
+ byId('credits').textContent = `余额 ${state.credits} 星币 · 互动提升愉悦时获得 1 星币`;
+ const options = foods.map(({name}, i) => `<option value="${i}">${name}（${state.stock[i]}）</option>`).join('');
+ if (byId('food').dataset.content !== options) {
+  byId('food').innerHTML = options;
+  byId('food').dataset.content = options;
+ }
+ byId('food').value = state.foodChoice;
  byId('plants').innerHTML = Array.from({length:7}, (_, i) => `<i style="height:${state.plants * (i % 3 + 2) / 2}px"></i>`).join('');
- byId('water').textContent = `水质 ${Math.round(state.clean)}% · 水草 ${Math.round(state.plants)}% · ${state.violet ? '暮紫灯' : '深海灯'}`;
- byId('name').textContent = profile.name;
- byId('bio').textContent = `${profile.kind} · 喜欢${profile.toy}`;
+ byId('water').textContent = `水质 ${Math.round(state.clean)}% · 水草 ${Math.round(state.plants)}% · ${lamp}灯`;
+ byId('name').textContent = fishName(selected);
+ byId('bio').textContent = `${profile.kind} · 喜欢${profile.toy} · 爱吃${foods[selected + 1].name}`;
  byId('stats').innerHTML = [['饱食', fish.food], ['愉悦', fish.mood]].map(([label,value]) => `<label class="meter">${label}<span>${Math.ceil(value)}%</span><progress max="100" value="${value}"></progress></label>`).join('');
  byId('care').hidden = fish.away;
  byId('return').hidden = !fish.away;
 }
 
+function eat(index, amount) {
+ const fish = state.fish[index];
+ state.stock[state.foodChoice]--;
+ fish.food = clamp(fish.food + amount);
+ if (state.foodChoice === index + 1) fish.mood = clamp(fish.mood + 12);
+}
+
 const actions = {
  feedAll() {
-  const present = state.fish.filter(fish => !fish.away).sort((a,b) => a.food - b.food);
-  present.forEach((fish, index) => { fish.food = clamp(fish.food + 22 - index * 3); });
-  return present.length ? '鱼儿游向食物，最饿的鱼抢到了最多。' : '鱼缸里没有鱼。';
+  const present = state.fish.map((fish,index) => ({...fish,index}))
+   .filter(fish => !fish.away && fish.food < 100).sort((a,b) => a.food - b.food);
+  if (!present.length) return '现在没有需要喂食的鱼。';
+  if (!state.stock[state.foodChoice]) return '这款饲料用完了，可以去商店购买。';
+  const served = present.slice(0, state.stock[state.foodChoice]);
+  served.forEach(({index}, rank) => eat(index, 22 - rank * 3));
+  return `领到食物：${served.map(({index}) => fishName(index)).join('、')}。`;
  },
  clean() { state.clean = 100; return '鱼缸清理好了。'; },
  trim() { state.plants = clamp(state.plants - 15); return state.plants < 25 ? '水草变稀疏了，可吃的嫩叶也少了。' : '剪短了一些水草。'; },
- light() { state.violet = !state.violet; return state.violet ? '换上了暮紫灯。' : '换上了深海灯。'; },
- feed(fish) { fish.food = clamp(fish.food + 35); return `${species[selected].name}吃到了专属的一餐。`; },
- play(fish) { fish.mood = clamp(fish.mood + 25); return `${species[selected].name}今天玩了它最喜欢的项目：${species[selected].toy}。`; },
+ buy() {
+  const index = Number(byId('product').value);
+  const {name,price} = foods[index];
+  if (state.credits < price) return '星币不足。';
+  state.credits -= price;
+  state.stock[index]++;
+  return `已购买一份${name}。`;
+ },
+ feed(fish) {
+  if (fish.food >= 100) return `${fishName(selected)}已经吃饱了。`;
+  if (!state.stock[state.foodChoice]) return '这款饲料用完了，可以去商店购买。';
+  eat(selected, 35);
+  return `${fishName(selected)}吃到了一份${foods[state.foodChoice].name}。`;
+ },
+ play(fish) {
+  if (fish.mood < 100) state.credits++;
+  fish.mood = clamp(fish.mood + 25);
+  return `${fishName(selected)}玩了它最喜欢的项目：${species[selected].toy}。`;
+ },
  invite(fish) {
   if (state.clean < 80 || state.plants < 25 || state.plants > 75) return '请先把水质提升到 80%，并把水草覆盖率调整到 25% 至 75%。';
   Object.assign(fish, {away:false, food:65, mood:65});
-  return `${species[selected].name}接受邀请，回家了。`;
+  return `${fishName(selected)}接受邀请，回家了。`;
  }
 };
 
@@ -142,9 +202,22 @@ document.addEventListener('click', event => {
  advance();
  if (button.dataset.fish !== undefined) {
   selected = Number(button.dataset.fish);
+  byId('fish-name').value = fishName(selected);
  } else if (button.dataset.action) {
   byId('status').textContent = actions[button.dataset.action](state.fish[selected]);
  }
+ save();
+ render();
+});
+byId('light').addEventListener('change', event => { state.light = Number(event.target.value); save(); render(); });
+byId('food').addEventListener('change', event => { state.foodChoice = Number(event.target.value); save(); });
+byId('rename').addEventListener('submit', event => {
+ event.preventDefault();
+ const name = byId('fish-name').value.trim();
+ if (!name) return;
+ state.fish[selected].name = name;
+ byId('fish-name').value = name;
+ byId('status').textContent = `已将鱼名保存为${name}。`;
  save();
  render();
 });
