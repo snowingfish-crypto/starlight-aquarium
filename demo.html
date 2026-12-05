@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>星光鱼缸</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#0a101c;color:#eef5ff}
+*{box-sizing:border-box}body{max-width:1120px;margin:auto;padding:32px 24px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}
+h1,h2,p{margin:0}h1{font-size:32px}h2{font-size:19px}small,.muted{color:#aebed1}
+main{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:16px}
+.panel{background:#131e2e;border:1px solid #31445b;border-radius:18px;padding:16px}
+.tank{height:380px;position:relative;overflow:hidden;border-radius:12px;background:radial-gradient(ellipse at 45% 0%,#2a6384,transparent 65%),linear-gradient(#173457,#081427);isolation:isolate}
+.tank.violet{background:radial-gradient(ellipse at 45% 0%,#77529c,transparent 65%),linear-gradient(#36234f,#18132f)}
+.sand{position:absolute;inset:auto -5% -30px;height:80px;border-radius:50%;background:#284355}
+.plants{position:absolute;inset:auto 0 10px;pointer-events:none;display:flex;align-items:end;justify-content:space-around;z-index:2}
+.plants i{width:24px;border-radius:80% 10% 80% 10%;background:linear-gradient(#52b993,#14434e);transform:rotate(-15deg);opacity:.85}
+.fish{position:absolute;width:85px;padding:0;background:none;border:2px solid transparent;border-radius:100%;animation:swim 8s ease-in-out infinite alternate;z-index:1}
+.fish[aria-pressed=true]{border-color:#defaff}.fish svg{display:block;width:100%;filter:drop-shadow(0 0 10px currentColor)}
+@keyframes swim{50%{transform:translate(25px,-12px)}100%{transform:translate(-17px,13px)}}
+@media(prefers-reduced-motion:reduce){.fish{animation:none}}
+button{font:inherit;color:inherit;background:#223750;border:1px solid #48647e;border-radius:9px;padding:8px 12px;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#304e68}button:focus-visible{outline:2px solid #8ef7ed;outline-offset:3px}
+.actions,.roster{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.primary{background:#206362}
+aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;margin:12px 0}
+.meter{display:grid;grid-template-columns:1fr auto;gap:4px;font-size:14px}progress{width:100%;grid-column:span 2;accent-color:#74ded0}
+#status{margin-top:12px;min-height:2.8em;font-size:14px}.info{margin-top:12px;font-size:14px}
+@media(max-width:740px){main{grid-template-columns:1fr}.tank{height:300px}body{padding:16px}}
+</style>
+<header><h1>星光鱼缸</h1><small id="save"></small></header>
+<main>
+ <section class="panel" aria-label="鱼缸">
+  <div class="tank" id="tank"><div class="sand"></div><div id="swimmers"></div><div class="plants" id="plants" aria-hidden="true"></div></div>
+  <div class="actions">
+   <button class="primary" data-action="feedAll">全缸投喂</button>
+   <button data-action="clean">清理鱼缸</button>
+   <button data-action="trim">修剪水草</button>
+   <button data-action="light">切换灯光</button>
+  </div>
+  <p class="info muted" id="water"></p>
+  <p id="status" role="status">选一条鱼，看看它喜欢什么。</p>
+ </section>
+ <aside>
+  <section class="panel"><h2>我的鱼</h2><div class="roster" id="roster"></div></section>
+  <section class="panel">
+   <h2 id="name"></h2><p class="muted" id="bio"></p><div id="stats"></div>
+   <div class="actions" id="care"><button data-action="feed">单独喂食</button><button data-action="play">一起玩</button></div>
+   <div class="actions" id="return"><button data-action="invite">邀请回家</button></div>
+  </section>
+ </aside>
+</main>
+<script>
+const species = [
+ {name:'灯豆', kind:'霓虹灯鱼', toy:'追光', color:'#73ebf0', x:16, y:21},
+ {name:'桃泡', kind:'珊瑚鲤', toy:'泡泡球', color:'#ffa5a8', x:58, y:31},
+ {name:'苔米', kind:'苔纹鲶', toy:'藏进水草', color:'#b5e493', x:35, y:64},
+ {name:'紫尾', kind:'暮光斗鱼', toy:'镜面球', color:'#cfadff', x:72, y:59},
+ {name:'月芽', kind:'银月鱼', toy:'穿过小屋', color:'#f6dc94', x:9, y:47}
+];
+const key = 'starlight-aquarium-demo-v1';
+const byId = id => document.getElementById(id);
+const clamp = value => Math.max(0, Math.min(100, value));
+let selected = 0;
+let storageWorks = true;
+let state = {fish:species.map(() => ({food:85, mood:85, away:false})), clean:80, plants:55, violet:false, time:Date.now()};
+try {
+ const saved = JSON.parse(localStorage.getItem(key));
+ if (saved?.fish?.length === species.length && Number.isFinite(saved.time)) state = saved;
+} catch { storageWorks = false; }
+
+function advance() {
+ const now = Date.now();
+ const hours = Math.min(24, Math.max(0, now - state.time) / 3600000);
+ state.time = now;
+ state.clean = clamp(state.clean - hours * 5);
+ state.plants = clamp(state.plants + hours * 6);
+ for (const fish of state.fish) {
+  if (fish.away) continue;
+  fish.food = clamp(fish.food - hours * (state.plants < 25 ? 13 : 10));
+  fish.mood = clamp(fish.mood - hours * (state.clean < 35 ? 10 : 6));
+  fish.away = fish.food <= 0 || fish.mood <= 0;
+ }
+}
+
+function save() {
+ try { localStorage.setItem(key, JSON.stringify(state)); storageWorks = true; }
+ catch { storageWorks = false; }
+ byId('save').textContent = storageWorks ? '已保存到本机' : '浏览器无法保存进度';
+}
+
+function fishButton(index) {
+ const {name,color,x,y} = species[index];
+ return `<button class="fish" data-fish="${index}" aria-label="${name}" aria-pressed="${selected === index}" style="left:${x}%;top:${y}%;color:${color}">
+ <svg viewBox="0 0 100 58" aria-hidden="true"><path fill="currentColor" d="M30 27 5 10Q0 29 5 48L30 32Z"/><path fill="currentColor" d="M18 29Q44 -3 76 15Q98 25 94 33Q68 61 30 42Z"/><path fill="#ffffff55" d="M44 30Q60 24 69 34L51 42Z"/><circle cx="79" cy="26" r="4" fill="#102034"/><circle cx="80" cy="25" r="1" fill="white"/></svg></button>`;
+}
+
+function render() {
+ const fish = state.fish[selected];
+ const profile = species[selected];
+ const swimmers = byId('swimmers');
+ const active = state.fish.map((item, i) => item.away ? '' : fishButton(i)).join('');
+ if (swimmers.dataset.content !== active) {
+  swimmers.innerHTML = active;
+  swimmers.dataset.content = active;
+ }
+ const roster = species.map(({name}, i) => `<button data-fish="${i}" aria-pressed="${selected === i}">${name}${state.fish[i].away ? ' · 离家' : ''}</button>`).join('');
+ if (byId('roster').dataset.content !== roster) {
+  byId('roster').innerHTML = roster;
+  byId('roster').dataset.content = roster;
+ }
+ byId('tank').classList.toggle('violet', state.violet);
+ byId('plants').innerHTML = Array.from({length:7}, (_, i) => `<i style="height:${state.plants * (i % 3 + 2) / 2}px"></i>`).join('');
+ byId('water').textContent = `水质 ${Math.round(state.clean)}% · 水草 ${Math.round(state.plants)}% · ${state.violet ? '暮紫灯' : '深海灯'}`;
+ byId('name').textContent = profile.name;
+ byId('bio').textContent = `${profile.kind} · 喜欢${profile.toy}`;
+ byId('stats').innerHTML = [['饱食', fish.food], ['愉悦', fish.mood]].map(([label,value]) => `<label class="meter">${label}<span>${Math.ceil(value)}%</span><progress max="100" value="${value}"></progress></label>`).join('');
+ byId('care').hidden = fish.away;
+ byId('return').hidden = !fish.away;
+}
+
+const actions = {
+ feedAll() {
+  const present = state.fish.filter(fish => !fish.away).sort((a,b) => a.food - b.food);
+  present.forEach((fish, index) => { fish.food = clamp(fish.food + 22 - index * 3); });
+  return present.length ? '鱼儿游向食物，最饿的鱼抢到了最多。' : '鱼缸里没有鱼。';
+ },
+ clean() { state.clean = 100; return '鱼缸清理好了。'; },
+ trim() { state.plants = clamp(state.plants - 15); return state.plants < 25 ? '水草变稀疏了，可吃的嫩叶也少了。' : '剪短了一些水草。'; },
+ light() { state.violet = !state.violet; return state.violet ? '换上了暮紫灯。' : '换上了深海灯。'; },
+ feed(fish) { fish.food = clamp(fish.food + 35); return `${species[selected].name}吃到了专属的一餐。`; },
+ play(fish) { fish.mood = clamp(fish.mood + 25); return `${species[selected].name}今天玩了它最喜欢的项目：${species[selected].toy}。`; },
+ invite(fish) {
+  if (state.clean < 80 || state.plants < 25 || state.plants > 75) return '请先把水质提升到 80%，并把水草覆盖率调整到 25% 至 75%。';
+  Object.assign(fish, {away:false, food:65, mood:65});
+  return `${species[selected].name}接受邀请，回家了。`;
+ }
+};
+
+document.addEventListener('click', event => {
+ const button = event.target.closest('button');
+ if (!button) return;
+ advance();
+ if (button.dataset.fish !== undefined) {
+  selected = Number(button.dataset.fish);
+ } else if (button.dataset.action) {
+  byId('status').textContent = actions[button.dataset.action](state.fish[selected]);
+ }
+ save();
+ render();
+});
+function refresh() { advance(); save(); render(); }
+refresh();
+setInterval(refresh, 15000);
+</script>
+<style>[hidden]{display:none!important}</style>
+</html>
