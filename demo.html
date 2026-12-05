@@ -17,10 +17,13 @@ form,.shop{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10p
 .sand{position:absolute;inset:auto -5% -30px;height:80px;border-radius:50%;background:#284355}
 .plants{position:absolute;inset:auto 0 10px;pointer-events:none;display:flex;align-items:end;justify-content:space-around;z-index:2}
 .plants i{width:24px;border-radius:80% 10% 80% 10%;background:linear-gradient(#52b993,#14434e);transform:rotate(-15deg);opacity:.85}
-.fish{position:absolute;width:85px;padding:0;background:none;border:2px solid transparent;border-radius:100%;animation:swim 8s ease-in-out infinite alternate;z-index:1}
+.fish{position:absolute;width:85px;padding:0;background:none;border:2px solid transparent;border-radius:100%;z-index:1}
 .fish[aria-pressed=true]{border-color:#defaff}.fish svg{display:block;width:100%;filter:drop-shadow(0 0 10px currentColor)}
-@keyframes swim{50%{transform:translate(25px,-12px)}100%{transform:translate(-17px,13px)}}
-@media(prefers-reduced-motion:reduce){.fish{animation:none}}
+dialog{width:min(520px,calc(100% - 32px));color:inherit;background:#131e2e;border:1px solid #48647e;border-radius:18px;padding:20px}
+dialog::backdrop{background:#050911b8}.dialog-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin-top:12px}
+.tile{aspect-ratio:1;display:grid;place-content:center;gap:4px;text-align:center}.tile span{font-size:26px}
+.choices{display:grid;gap:10px;margin:12px 0}.choices label{display:flex;gap:8px;align-items:center}
 button{font:inherit;color:inherit;background:#223750;border:1px solid #48647e;border-radius:9px;padding:8px 12px;cursor:pointer}
 button:hover,button[aria-pressed=true]{background:#304e68}button:focus-visible{outline:2px solid #8ef7ed;outline-offset:3px}
 .actions,.roster{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.primary{background:#206362}
@@ -29,7 +32,7 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
 #status{margin-top:12px;min-height:2.8em;font-size:14px}.info{margin-top:12px;font-size:14px}
 @media(max-width:740px){main{grid-template-columns:1fr}.tank{height:300px}body{padding:16px}}
 </style>
-<header><h1>星光鱼缸</h1><small id="save"></small></header>
+<header><h1>星光鱼缸</h1><div><small id="save"></small> <button id="reset">重置</button></div></header>
 <main>
  <section class="panel" aria-label="鱼缸">
   <div class="tank" id="tank"><div class="sand"></div><div id="swimmers"></div><div class="plants" id="plants" aria-hidden="true"></div></div>
@@ -37,6 +40,8 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
    <button class="primary" data-action="feedAll">全缸投喂</button>
    <button data-action="clean">清理鱼缸</button>
    <button data-action="trim">修剪水草</button>
+   <button id="open-shop">商店</button>
+   <button id="open-play">一起玩</button>
    <label>灯光 <select id="light"></select></label>
    <label>饲料 <select id="food"></select></label>
   </div>
@@ -48,12 +53,29 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
   <section class="panel">
    <h2 id="name"></h2><p class="muted" id="bio"></p><div id="stats"></div>
    <form id="rename"><label>鱼名 <input id="fish-name" maxlength="16" required></label><button>保存</button></form>
-   <div class="actions" id="care"><button data-action="feed">单独喂食</button><button data-action="play">一起玩</button></div>
+   <div class="actions" id="care"><button data-action="feed">单独喂食</button></div>
    <div class="actions" id="return"><button data-action="invite">邀请回家</button></div>
   </section>
-  <section class="panel"><h2>食物商店</h2><p class="muted" id="credits"></p><div class="shop"><label>商品 <select id="product"></select></label><button data-action="buy">购买一份</button></div></section>
  </aside>
 </main>
+<dialog id="shop-dialog" aria-labelledby="shop-title">
+ <div class="dialog-head"><h2 id="shop-title">商店</h2><button data-close>关闭</button></div>
+ <p id="credits" class="muted"></p>
+ <div class="actions"><button data-category="food" aria-pressed="true">食物</button><button data-category="appliance" aria-pressed="false">电器</button></div>
+ <div id="shop-food" class="tiles"></div>
+ <p id="shop-appliance" class="info muted" hidden>电器暂未上架。</p>
+ <p id="shop-status" class="info" role="status"></p>
+</dialog>
+<dialog id="play-dialog" aria-labelledby="play-title">
+ <div class="dialog-head"><h2 id="play-title">选择要和哪些鱼玩？</h2><button data-close>关闭</button></div>
+ <section id="pick-fish"><div id="play-fish" class="choices"></div><button id="play-next" disabled>下一步</button></section>
+ <section id="pick-game" hidden><div id="play-games" class="tiles"></div><div class="actions"><button id="play-back">上一步</button></div></section>
+</dialog>
+<dialog id="reset-dialog" aria-labelledby="reset-title">
+ <div class="dialog-head"><h2 id="reset-title">重置鱼缸？</h2></div>
+ <p>当前鱼名、饲料库存和照料进度会恢复到初始状态。</p>
+ <div class="actions"><button data-close autofocus>取消</button><button id="confirm-reset">确认重置</button></div>
+</dialog>
 <script>
 const species = [
  {name:'灯豆', kind:'霓虹灯鱼', toy:'追光', color:'#73ebf0', x:16, y:21},
@@ -71,13 +93,18 @@ const foods = [
  {name:'通用颗粒', price:0}, {name:'红虫', price:3}, {name:'丰年虾', price:3},
  {name:'海藻片', price:3}, {name:'水蚤', price:3}, {name:'虾肉粒', price:3}
 ];
+const foodIcons = ['🥣','🪱','🦐','🌿','💧','🍤'];
 const byId = id => document.getElementById(id);
 const clamp = value => Math.max(0, Math.min(100, value));
 const fishName = index => state.fish[index].name || species[index].name;
 const escapeHtml = name => name.replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 let selected = 0;
 let storageWorks = true;
-let state = {fish:species.map(() => ({food:85, mood:85, away:false})), clean:80, plants:55, violet:false, time:Date.now()};
+function freshState() {
+ return {fish:species.map(() => ({food:85, mood:85, away:false})), clean:80, plants:55,
+  light:4, stock:foods.map((_, index) => index === 0 ? 5 : 0), credits:18, foodChoice:0, time:Date.now()};
+}
+let state = freshState();
 try {
  const saved = JSON.parse(localStorage.getItem(key));
  if (saved?.fish?.length === species.length && Number.isFinite(saved.time)) state = saved;
@@ -88,8 +115,9 @@ state.credits ??= 18;
 state.foodChoice ??= 0;
 byId('light').innerHTML = lights.map(([name], i) => `<option value="${i}">${name}灯</option>`).join('');
 byId('light').value = state.light;
-byId('product').innerHTML = foods.map(({name,price}, i) => `<option value="${i}">${name} · ${price} 星币</option>`).join('');
 byId('fish-name').value = fishName(selected);
+byId('shop-food').innerHTML = foods.map(({name,price}, i) => `<button class="tile" data-buy="${i}"><span aria-hidden="true">${foodIcons[i]}</span>${name}<small>${price} 星币 · 一份</small></button>`).join('');
+byId('play-games').innerHTML = species.map(({toy}, i) => `<button class="tile" data-game="${i}">${toy}</button>`).join('');
 
 function advance() {
  const now = Date.now();
@@ -116,6 +144,24 @@ function fishButton(index) {
  const name = escapeHtml(fishName(index));
  return `<button class="fish" data-fish="${index}" aria-label="${name}" aria-pressed="${selected === index}" style="left:${x}%;top:${y}%;color:${color}">
  <svg viewBox="0 0 100 58" aria-hidden="true"><path fill="currentColor" d="M30 27 5 10Q0 29 5 48L30 32Z"/><path fill="currentColor" d="M18 29Q44 -3 76 15Q98 25 94 33Q68 61 30 42Z"/><path fill="#ffffff55" d="M44 30Q60 24 69 34L51 42Z"/><circle cx="79" cy="26" r="4" fill="#102034"/><circle cx="80" cy="25" r="1" fill="white"/></svg></button>`;
+}
+
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+function swim(now) {
+ if (!reducedMotion.matches) {
+  const tank = byId('tank');
+  for (const button of byId('swimmers').children) {
+   const index = Number(button.dataset.fish);
+   const angle = now / (2100 + index * 290) + index * 2.4;
+   const direction = Math.cos(angle);
+   const x = (0.5 + 0.47 * Math.sin(angle)) * (tank.clientWidth - button.offsetWidth);
+   const y = (0.43 + 0.13 * Math.sin(angle * 1.7 + index) + (index - 2) * 0.09) * (tank.clientHeight - button.offsetHeight);
+   button.style.left = `${x}px`;
+   button.style.top = `${y}px`;
+   button.firstElementChild.style.transform = `scaleX(${(direction < 0 ? -1 : 1) * (0.28 + 0.72 * Math.min(1, Math.abs(direction) * 4))})`;
+  }
+ }
+ requestAnimationFrame(swim);
 }
 
 function render() {
@@ -170,24 +216,11 @@ const actions = {
  },
  clean() { state.clean = 100; return '鱼缸清理好了。'; },
  trim() { state.plants = clamp(state.plants - 15); return state.plants < 25 ? '水草变稀疏了，可吃的嫩叶也少了。' : '剪短了一些水草。'; },
- buy() {
-  const index = Number(byId('product').value);
-  const {name,price} = foods[index];
-  if (state.credits < price) return '星币不足。';
-  state.credits -= price;
-  state.stock[index]++;
-  return `已购买一份${name}。`;
- },
  feed(fish) {
   if (fish.food >= 100) return `${fishName(selected)}已经吃饱了。`;
   if (!state.stock[state.foodChoice]) return '这款饲料用完了，可以去商店购买。';
   eat(selected, 35);
   return `${fishName(selected)}吃到了一份${foods[state.foodChoice].name}。`;
- },
- play(fish) {
-  if (fish.mood < 100) state.credits++;
-  fish.mood = clamp(fish.mood + 25);
-  return `${fishName(selected)}玩了它最喜欢的项目：${species[selected].toy}。`;
  },
  invite(fish) {
   if (state.clean < 80 || state.plants < 25 || state.plants > 75) return '请先把水质提升到 80%，并把水草覆盖率调整到 25% 至 75%。';
@@ -196,11 +229,79 @@ const actions = {
  }
 };
 
+function buy(index) {
+ const {name,price} = foods[index];
+ if (state.credits < price) return '星币不足。';
+ state.credits -= price;
+ state.stock[index]++;
+ return `已购买一份${name}。`;
+}
+
+function play(indices, game) {
+ const results = [];
+ for (const index of indices) {
+  const fish = state.fish[index];
+  if (fish.away) continue;
+  const gain = Math.min(100 - fish.mood, index === game ? 20 : 10);
+  if (gain > 0) state.credits++;
+  fish.mood += gain;
+  results.push(`${fishName(index)} +${Math.round(gain)}%`);
+ }
+ return results.length ? `${species[game].toy} · ${results.join('、')}` : '选中的鱼已经离家了。';
+}
+
+function playStep(pickingFish) {
+ byId('pick-fish').hidden = !pickingFish;
+ byId('pick-game').hidden = pickingFish;
+ byId('play-title').textContent = pickingFish ? '选择要和哪些鱼玩？' : '要玩什么游戏呢？';
+}
+
+byId('open-shop').onclick = () => {
+ byId('shop-status').textContent = '';
+ byId('shop-dialog').showModal();
+};
+byId('open-play').onclick = () => {
+ advance();
+ const choices = state.fish.map((fish,i) => fish.away ? '' : `<label><input type="checkbox" value="${i}"> ${escapeHtml(fishName(i))} · 喜欢${species[i].toy}</label>`).join('');
+ byId('play-fish').innerHTML = choices || '<p>目前没有鱼在家。</p>';
+ byId('play-next').disabled = true;
+ playStep(true);
+ byId('play-dialog').showModal();
+};
+const checkedFish = () => [...byId('play-fish').querySelectorAll('input:checked')].map(input => Number(input.value));
+byId('play-fish').onchange = () => { byId('play-next').disabled = !checkedFish().length; };
+byId('play-next').onclick = () => { playStep(false); byId('play-games').firstElementChild.focus(); };
+byId('play-back').onclick = () => { playStep(true); byId('play-next').focus(); };
+byId('reset').onclick = () => byId('reset-dialog').showModal();
+byId('confirm-reset').onclick = () => {
+ state = freshState();
+ selected = 0;
+ byId('light').value = state.light;
+ byId('fish-name').value = fishName(selected);
+ byId('status').textContent = '鱼缸已重置。';
+ byId('reset-dialog').close();
+ save();
+ render();
+};
+
 document.addEventListener('click', event => {
  const button = event.target.closest('button');
  if (!button) return;
  advance();
- if (button.dataset.fish !== undefined) {
+ if (button.hasAttribute('data-close')) {
+  button.closest('dialog').close();
+ } else if (button.dataset.category) {
+  const food = button.dataset.category === 'food';
+  byId('shop-food').hidden = !food;
+  byId('shop-appliance').hidden = food;
+  for (const tab of byId('shop-dialog').querySelectorAll('[data-category]')) tab.setAttribute('aria-pressed', tab === button);
+  byId('shop-status').textContent = '';
+ } else if (button.dataset.buy !== undefined) {
+  byId('shop-status').textContent = buy(Number(button.dataset.buy));
+ } else if (button.dataset.game !== undefined) {
+  byId('status').textContent = play(checkedFish(), Number(button.dataset.game));
+  byId('play-dialog').close();
+ } else if (button.dataset.fish !== undefined) {
   selected = Number(button.dataset.fish);
   byId('fish-name').value = fishName(selected);
  } else if (button.dataset.action) {
@@ -224,6 +325,7 @@ byId('rename').addEventListener('submit', event => {
 function refresh() { advance(); save(); render(); }
 refresh();
 setInterval(refresh, 15000);
+requestAnimationFrame(swim);
 </script>
 <style>[hidden]{display:none!important}</style>
 </html>
