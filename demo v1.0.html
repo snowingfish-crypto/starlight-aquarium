@@ -34,6 +34,9 @@ dialog::backdrop{background:#050911b8}.dialog-head{display:flex;justify-content:
 .results{padding-left:22px}.results li{margin:7px 0}
 .gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:12px}
 .gauges label{padding:8px;background:#182c43;border-radius:8px}
+.gauge-actions{display:grid;gap:5px;margin-top:6px}
+.tank-toolbar,.feeding-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.tank-toolbar .swatches{margin-left:auto}
 .device{position:absolute;bottom:20px;left:12px;z-index:110}.heater{left:auto;right:12px}
 .device svg{display:block;width:58px;height:50px;margin:auto}
 .device,.device:hover,.device[aria-pressed=true]{background:transparent;border:0;padding:0}
@@ -45,6 +48,7 @@ dialog::backdrop{background:#050911b8}.dialog-head{display:flex;justify-content:
 .tank-props .facility{width:clamp(170px,29vw,215px);height:auto;opacity:.88;pointer-events:auto;cursor:grab;touch-action:none}
 .tank-props .facility:active{cursor:grabbing}
 .tank-props svg[data-prop]{pointer-events:none}
+.tank-props svg[data-prop="1"]{opacity:.5}
 .tank-props svg[data-prop] :is(path,circle,rect,ellipse,polygon){pointer-events:visiblePainted}
 .tank-props svg[data-prop] [data-door]{pointer-events:none}
 .fish-icon{display:inline-block;width:52px;height:auto;vertical-align:middle;flex:none}
@@ -80,25 +84,27 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
 <header><h1>星光鱼缸 <small>v1.0</small></h1><div><small id="save"></small> <button id="reset">重置</button></div></header>
 <main>
  <section class="panel" aria-label="鱼缸">
+  <div class="tank-toolbar">
+   <button id="open-shop"><span aria-hidden="true">🛒</span> 商店</button>
+   <button id="open-bag"><span aria-hidden="true">🎒</span> 背包</button>
+   <button id="open-play"><span aria-hidden="true">🎮</span> 一起玩</button>
+   <div class="swatches" id="light" role="group" aria-label="灯光"></div>
+  </div>
+  <div class="feeding-toolbar">
+   <button class="primary" data-action="feedAll">全缸投喂</button>
+   <details class="tank-food" id="tank-food"><summary id="food-current"></summary><div class="tiles" id="food"></div></details>
+  </div>
   <div class="tank" id="tank"><div class="sand" id="sand"></div><div id="swimmers"></div><div class="plants" id="plants" aria-hidden="true"></div><div id="tank-props" class="tank-props"></div>
    <svg class="airline" viewBox="0 0 56 300" preserveAspectRatio="none" aria-hidden="true"><path d="M12 -5v252q0 25 25 25h11v28" fill="none" stroke="#bdeeff" stroke-opacity=".33" stroke-width="5"/><path d="M12 -5v252q0 25 25 25h11v28" fill="none" stroke="#587e92" stroke-opacity=".35" stroke-width="2"/></svg>
    <button class="device" data-action="oxygen" id="oxygen" title="增氧泵"><svg viewBox="0 0 56 48" aria-hidden="true"><path d="M6 22V12q0-6 6-6h33v24" fill="none" stroke="#86bfd9" stroke-width="3"/><rect x="5" y="24" width="46" height="19" rx="7" fill="#527e96" stroke="#a6d5e6"/><path d="M15 31h16m-16 5h16" stroke="#c7e8f1" stroke-width="2"/><circle class="power" cx="42" cy="34" r="3"/><g fill="none" stroke="#a4e9ff"><circle cx="24" cy="15" r="4"/><circle cx="34" cy="20" r="2.5"/><circle cx="30" cy="7" r="2"/></g></svg></button>
    <button class="device heater" data-action="heater" id="heater" title="密封潜水加热棒"><svg viewBox="0 0 56 48" aria-hidden="true"><path d="M29 10V4h16" fill="none" stroke="#86a4ba" stroke-width="3"/><circle cx="14" cy="17" r="6" fill="#738aa3" opacity=".6"/><circle cx="14" cy="35" r="6" fill="#738aa3" opacity=".6"/><rect x="18" y="8" width="20" height="37" rx="8" fill="#476179" fill-opacity=".6" stroke="#b5e1e9" stroke-width="2"/><path d="M19 14h18M19 39h18" stroke="#344658" stroke-width="3"/><path d="m27 20 5 4-7 4 7 4-7 4" fill="none" stroke="#ff986d" stroke-width="2"/><circle class="power" cx="28" cy="16" r="2.5"/></svg></button>
    <div class="bubbles" id="bubbles" aria-hidden="true" hidden></div>
   </div>
-  <div id="gauges" class="gauges" aria-label="鱼缸仪表盘"></div>
-  <div class="actions">
-   <button class="primary" data-action="feedAll">全缸投喂</button>
-   <button data-action="clean">清理鱼缸</button>
-   <button data-action="trim">修剪水草</button>
-   <label>种子 <select id="seed"></select></label>
-   <button data-action="plant">种植水草</button>
-   <button id="boost" data-action="boost">使用生长剂</button>
-   <button id="open-shop">商店</button>
-   <button id="open-bag">背包</button>
-   <button id="open-play">一起玩</button>
-   <div class="swatches" id="light" role="group" aria-label="灯光"></div>
-   <details class="tank-food" id="tank-food"><summary id="food-current"></summary><div class="tiles" id="food"></div></details>
+  <div id="gauges" class="gauges" aria-label="鱼缸仪表盘">
+   <div><div id="gauge-temp"></div></div>
+   <div><div id="gauge-oxygen"></div></div>
+   <div><div id="gauge-plants"></div><div class="gauge-actions"><button id="open-plant">种植水草</button><button data-action="trim">修剪水草</button><button id="boost" data-action="boost">使用生长剂</button></div></div>
+   <div><div id="gauge-clean"></div><div class="gauge-actions"><button data-action="clean">清理鱼缸</button></div></div>
   </div>
   <p class="info muted" id="water"></p>
   <p id="status" role="status">选一条鱼，看看它喜欢什么。</p>
@@ -137,6 +143,11 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
   <button id="feed-confirm">确认喂食</button>
  </form>
  <p id="feed-status" class="info" role="status"></p>
+</dialog>
+<dialog id="plant-dialog" aria-labelledby="plant-title">
+ <div class="dialog-head"><h2 id="plant-title">种植水草</h2><button data-close>关闭</button></div>
+ <div id="plant-seeds" class="tiles"></div>
+ <p id="plant-status" class="info" role="status"></p>
 </dialog>
 <dialog id="play-dialog" aria-labelledby="play-title">
  <div class="dialog-head"><h2 id="play-title">选择要和哪些鱼玩？</h2><button data-close>关闭</button></div>
@@ -465,7 +476,7 @@ function moveToys(now,tank) {
    const nearby = [...positions].filter(([fish,point]) => !state.fish[fish].away && fish !== motion.holder &&
     Math.hypot(point.x + 43 - motion.x,point.y + 25 - (height - centerHeight - motion.lift)) < 74 &&
     ![...toyMotion.values()].some(other => other.holder === fish));
-   if (nearby.length && Math.random() < (motion.holder === undefined ? 0.30 : 0.12)) {
+   if (nearby.length && Math.random() < (motion.holder === undefined ? 0.50 : 0.12)) {
     motion.holder = nearby[Math.floor(Math.random() * nearby.length)][0];
     motion.gripOffset = (Math.random() - 0.5) * 16;
     motion.release = now + 3000 + Math.random() * 3500;
@@ -475,9 +486,9 @@ function moveToys(now,tank) {
   const carrier = positions.get(motion.holder);
   if (carrier) {
    const x = Math.max(33,Math.min(width - 33,carrier.x + 43 + (motion.gripOffset ?? 0)));
-   const lift = Math.max(0,Math.min(liftLimit,height - centerHeight - carrier.y - 60));
-   motion.x += (x - motion.x) * 0.13;
-   motion.lift += (lift - motion.lift) * (1 - Math.exp(-elapsed / 260));
+   const lift = Math.max(0,Math.min(liftLimit,height - centerHeight - carrier.y - 43));
+   motion.x = x;
+   motion.lift = lift;
    motion.depth = carrier.depth;
    prop.style.zIndex = Math.max(1,layerAt(motion.depth) - 1);
   } else {
@@ -591,13 +602,11 @@ function render() {
   const depth = 0.76 + 0.05 * (0.5 + 0.5 * Math.sin(position));
   return `<i style="--plant-color:${seeds[color].color};left:calc(${position}% + ${offset}px);height:${height}px;z-index:${layerAt(depth)}"></i>`;
  }).join('');
- const seedOptions = seeds.map(({name}, i) => `<option value="${i}">${name}（${state.seedStock[i]}）</option>`).join('');
- const seedSelect = byId('seed');
- if (seedSelect.dataset.content !== seedOptions) {
-  const previous = seedSelect.value;
-  seedSelect.innerHTML = seedOptions;
-  seedSelect.value = previous || '0';
-  seedSelect.dataset.content = seedOptions;
+ const seedOptions = seeds.map(({name,color}, i) => `<button class="tile" data-plant-seed="${i}"><span aria-hidden="true" style="color:${color}">✿</span>${name}<small>${state.seedStock[i]} 份</small></button>`).join('');
+ const seedCards = byId('plant-seeds');
+ if (seedCards.dataset.content !== seedOptions) {
+  seedCards.innerHTML = seedOptions;
+  seedCards.dataset.content = seedOptions;
  }
  for (const button of byId('play-games').children) {
   const requirement = gameRequirement(Number(button.dataset.game));
@@ -609,12 +618,12 @@ function render() {
   button.lastElementChild.textContent = button.disabled ? '已拥有' : `${toyPrice} 星币`;
  }
  const gauges = [
-  ['温度',`${state.temp.toFixed(1)} °C`,state.temp,35,'#ff8585'],
-  ['溶氧',`${state.dissolved.toFixed(2)} / ${tankOxygenLimit(state.temp).toFixed(2)} mg/L`,state.dissolved,tankOxygenLimit(state.temp),'#82cbff'],
-  ['水草',`${state.stems.length}/${stemLimit} 根 · ${Math.round(state.plants)}%`,state.plants,100,'#8ce49f'],
-  ['水质',`${Math.round(state.clean)}%`,state.clean,100,'#f0d37a']
+  ['temp','温度',`${state.temp.toFixed(1)} °C`,state.temp,35,'#ff8585'],
+  ['oxygen','溶氧',`${state.dissolved.toFixed(2)} / ${tankOxygenLimit(state.temp).toFixed(2)} mg/L`,state.dissolved,tankOxygenLimit(state.temp),'#82cbff'],
+  ['plants','水草',`${state.stems.length}/${stemLimit} 根 · ${Math.round(state.plants)}%`,state.plants,100,'#8ce49f'],
+  ['clean','水质',`${Math.round(state.clean)}%`,state.clean,100,'#f0d37a']
  ];
- byId('gauges').innerHTML = gauges.map(([label,value,num,max,color]) => `<label class="meter">${label}<span>${value}</span><progress max="${max}" value="${num}" style="accent-color:${color}"></progress></label>`).join('');
+ for (const [id,label,value,num,max,color] of gauges) byId(`gauge-${id}`).innerHTML = `<label class="meter">${label}<span>${value}</span><progress max="${max}" value="${num}" style="accent-color:${color}"></progress></label>`;
  for (const [id,name] of Object.entries(deviceNames)) {
   const device = state.devices[id];
   byId(id).setAttribute('aria-label',name);
@@ -720,8 +729,7 @@ const actions = {
   if (!state.plants) state.darkHours = 0;
   return `已修剪水草，获得 ${harvest} 份通用颗粒。`;
  },
- plant() {
-  const index = Number(byId('seed').value);
+ plant(index) {
   if (!state.seedStock[index]) return '没有这种种子，可以去商店购买。';
   if (state.stems.length >= stemLimit) return '鱼缸最多能种 8 根水草。';
   state.seedStock[index]--;
@@ -810,6 +818,10 @@ byId('open-shop').onclick = () => {
 byId('open-bag').onclick = () => {
  byId('bag-status').textContent = '';
  byId('bag-dialog').showModal();
+};
+byId('open-plant').onclick = () => {
+ byId('plant-status').textContent = '';
+ byId('plant-dialog').showModal();
 };
 let feedingFish = 0;
 const portions = foods.map(() => 0);
@@ -926,8 +938,14 @@ document.addEventListener('click', event => {
   if (button.closest('#food')) byId('tank-food').open = false;
   else byId('bag-status').textContent = `已选中${foods[state.foodChoice].name}，可回鱼缸投喂。`;
  } else if (button.dataset.bagSeed !== undefined) {
-  byId('seed').value = button.dataset.bagSeed;
-  byId('bag-status').textContent = `已选中${seeds[Number(button.dataset.bagSeed)].name}，可回鱼缸种植。`;
+  byId('bag-status').textContent = '可以在鱼缸仪表盘下打开「种植水草」。';
+ } else if (button.dataset.plantSeed !== undefined) {
+  const before = state.stems.length;
+  const message = actions.plant(Number(button.dataset.plantSeed));
+  if (state.stems.length > before) {
+   byId('plant-dialog').close();
+   byId('status').textContent = message;
+  } else byId('plant-status').textContent = message;
  } else if (button.dataset.bagToy !== undefined) {
   const index = Number(button.dataset.bagToy);
   byId('bag-status').textContent = state.ownedToys.includes(index) ? `${toys[index]}已放在缸里，可在「一起玩」中使用。` : `可以到商店购买${toys[index]}。`;
