@@ -44,7 +44,7 @@ dialog::backdrop{background:#050911b8}.dialog-head{display:flex;justify-content:
 .tank-props svg{position:absolute;left:var(--prop-x);bottom:24px;transform:translate(-50%,var(--prop-y,0px))}
 .tank-props .facility{width:clamp(170px,29vw,215px);height:auto;opacity:.88;pointer-events:auto;cursor:grab;touch-action:none}
 .tank-props .facility:active{cursor:grabbing}
-.tank-props svg[data-prop]{pointer-events:none;transform:translate(-50%,var(--prop-y,0px)) scale(var(--prop-scale,1))}
+.tank-props svg[data-prop]{pointer-events:none}
 .tank-props svg[data-prop] :is(path,circle,rect,ellipse,polygon){pointer-events:visiblePainted}
 .tank-props svg[data-prop] [data-door]{pointer-events:none}
 .fish-icon{display:inline-block;width:52px;height:auto;vertical-align:middle;flex:none}
@@ -66,7 +66,7 @@ dialog .dialog-head button{position:absolute;right:0;top:0}dialog form,dialog .a
 .tank-food[open] .tiles{position:absolute;z-index:130;min-width:290px;background:#162538;padding:8px;border-radius:10px}
 @keyframes burst{0%,78%,100%{opacity:0}83%{opacity:1}94%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.bubbles{display:none}}
-.bite{position:absolute;z-index:115;pointer-events:none;animation:bite 1.25s ease-out both}
+.bite{position:absolute;z-index:115;pointer-events:none;animation:bite 1.7s ease-out both}
 @keyframes bite{from{opacity:1;transform:translate(-50%,-22px)}70%{opacity:1}to{opacity:0;transform:translate(-50%,14px)}}
 button{font:inherit;color:inherit;background:#223750;border:1px solid #48647e;border-radius:9px;padding:8px 12px;cursor:pointer}
 button:hover,button[aria-pressed=true]{background:#304e68}button:focus-visible{outline:2px solid #8ef7ed;outline-offset:3px}
@@ -226,7 +226,7 @@ byId('shop-seed').innerHTML = seeds.map(({name,color}, i) => `<button class="til
 for (const [category,indices] of [['toy',[0,1,3]],['facility',[4,5]]]) {
  byId(`shop-${category}`).innerHTML = indices.map(i => `<button class="tile" data-toy-buy="${i}"><span aria-hidden="true">${toyIcons[i]}</span>${toys[i]}${i === 5 ? '<small>提供躲藏处，愉悦下降速度减 10%</small>' : ''}<small>${toyPrice} 星币</small></button>`).join('');
 }
-byId('bubbles').innerHTML = Array.from({length:9}, (_,i) => `<i style="--size:${4 + i % 6}px;--x:${9 + (i * 17) % 63}px;--drift:${(i % 5 - 2) * 6}px;--duration:${3.1 + i % 4 * 0.55}s;--delay:${-i * 0.72}s"></i>`).join('');
+byId('bubbles').innerHTML = Array.from({length:9}, (_,i) => `<i style="--size:${4 + i % 6}px;--x:${9 + (i * 17) % 63}px;--drift:${(i % 5 - 2) * 6}px;--duration:${4.6 + i % 4 * 0.65}s;--delay:${-i * 0.72}s"></i>`).join('');
 byId('play-games').innerHTML = species.map(({toy}, i) => `<button class="tile" data-game="${i}"><span class="game-icon" aria-hidden="true">${i === 2 ? '🌿' : toyIcons[i]}</span>${toy}<small></small></button>`).join('');
 
 function advance() {
@@ -453,8 +453,10 @@ function moveToys(now,tank) {
   const floating = index === 1;
   const centerHeight = 57;
   const liftLimit = Math.max(0,height - 90);
-  const rest = floating ? Math.min(liftLimit,height * 0.47 + 9 * Math.sin(now / 820)) : 0;
+  const rest = floating ? Math.min(liftLimit,height * 0.70 + 7 * Math.sin(now / 1400)) : 0;
   const motion = toyMotion.get(index) ?? {x:(state.facilityX[index] ?? [0,46,0,57][index]) * width / 100,lift:rest,next:now + 5000};
+  const elapsed = Math.max(0,Math.min(50,now - (motion.time ?? now)));
+  motion.time = now;
   if (motion.holder !== undefined && (state.fish[motion.holder]?.away || now >= motion.release)) {
    motion.holder = undefined;
    motion.next = now + 7000 + Math.random() * 5000;
@@ -473,14 +475,14 @@ function moveToys(now,tank) {
   const carrier = positions.get(motion.holder);
   if (carrier) {
    const x = Math.max(33,Math.min(width - 33,carrier.x + 43 + (motion.gripOffset ?? 0)));
-   const lift = Math.max(0,Math.min(liftLimit,height - centerHeight - carrier.y - 47));
+   const lift = Math.max(0,Math.min(liftLimit,height - centerHeight - carrier.y - 60));
    motion.x += (x - motion.x) * 0.13;
-   motion.lift += (lift - motion.lift) * 0.13;
+   motion.lift += (lift - motion.lift) * (1 - Math.exp(-elapsed / 260));
    motion.depth = carrier.depth;
    prop.style.zIndex = Math.max(1,layerAt(motion.depth) - 1);
   } else {
    const before = motion.lift;
-   motion.lift += (rest - motion.lift) * 0.034;
+   motion.lift += (rest - motion.lift) * (1 - Math.exp(-elapsed / (floating ? 1250 : 1050)));
    if (!floating && motion.lift < 1) {
     motion.lift = 0;
     if (before >= 1) markSand(motion.x / width * 100);
@@ -488,14 +490,13 @@ function moveToys(now,tank) {
    prop.style.zIndex = layerAt(motion.depth ?? propDepth[index]);
   }
   toyMotion.set(index,motion);
-  prop.style.setProperty('--prop-scale',carrier ? '0.74' : '1');
   prop.style.setProperty('--prop-x',`${motion.x / width * 100}%`);
   prop.style.setProperty('--prop-y',`${-motion.lift}px`);
  }
 }
 function sinkingDistance(seconds) {
- const drag = 3.8;
- const terminal = 135;
+ const drag = 3;
+ const terminal = 82;
  return terminal * (seconds - (1 - Math.exp(-drag * seconds)) / drag);
 }
 propLayer.addEventListener('pointerdown', event => {
@@ -650,7 +651,7 @@ function eat(index, amount, food = state.foodChoice, count = 1) {
  bite.style.left = point ? `${point.x + 42}px` : `${species[index].x}%`;
  bite.style.top = point ? `${point.y + 20}px` : `${species[index].y}%`;
  byId('tank').append(bite);
- setTimeout(() => bite.remove(),1300);
+ setTimeout(() => bite.remove(),1750);
 }
 
 function showResults(title, rows) {
