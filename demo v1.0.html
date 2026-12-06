@@ -24,6 +24,7 @@ form,.shop{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10p
 .fish:hover,.fish[aria-pressed=true]{background:transparent}
 dialog{width:min(520px,calc(100% - 32px));color:inherit;background:#131e2e;border:1px solid #48647e;border-radius:18px;padding:20px}
 dialog::backdrop{background:#050911b8}.dialog-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+#bag-dialog::backdrop{background:#05091180}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin-top:12px}
 .tile{aspect-ratio:1;display:grid;place-content:center;gap:4px;text-align:center}.tile span{font-size:26px}
 .choices{display:grid;gap:10px;margin:12px 0}.choices label{display:flex;gap:8px;align-items:center}
@@ -66,6 +67,9 @@ dialog .dialog-head button{position:absolute;right:0;top:0}dialog form,dialog .a
 .fish-choices label:has(input:checked){outline:2px solid #8ef7ed;background:#304e68}
 .fish-choices label:focus-within{outline:2px solid #8ef7ed}.fish-choices .fish-icon{width:64px}.game-icon{font-size:30px}
 .plants{display:block}.plants i{position:absolute;bottom:0;transform:translateX(-50%) rotate(-15deg)}
+.plants i{transform-origin:50% 100%;rotate:var(--fish-bend,0deg);transition:rotate .32s ease-out;animation:plant-current var(--sway-time,5s) var(--sway-delay,0s) ease-in-out infinite alternate}
+@keyframes plant-current{from{transform:translateX(-50%) rotate(-21deg)}to{transform:translateX(-50%) rotate(-9deg)}}
+@media(prefers-reduced-motion:reduce){.plants i{animation:none;transition:none}}
 .bubbles{position:absolute;left:12px;bottom:53px;pointer-events:none;z-index:115}
 .bubbles i{position:absolute;left:var(--x);bottom:0;width:var(--size);height:var(--size);border:1px solid #a5eaffbd;background:#8cd8ff24;border-radius:50%;animation:bubble var(--duration) var(--delay) infinite ease-out}
 .bubbles i::after{content:"";position:absolute;inset:-5px;border:1px dotted #c4f4ff;border-radius:50%;animation:burst var(--duration) var(--delay) infinite}
@@ -355,6 +359,7 @@ byId('tank').addEventListener('pointerdown', event => {
  if (event.button === 0 && !event.target.closest('.device,[data-prop]')) knockGlass(event);
 });
 function swim(now) {
+ requestAnimationFrame(swim);
  const reacting = knock && now - knock.start < 2000;
  if (!reducedMotion.matches) {
   const tank = byId('tank');
@@ -427,8 +432,25 @@ function swim(now) {
    button.firstElementChild.style.transform = `scaleX(${direction})`;
   }
   moveToys(now,tank);
+  swayPlants(tank);
  }
- requestAnimationFrame(swim);
+}
+
+function swayPlants(tank) {
+ const floor = tank.clientHeight - 10;
+ for (const leaf of byId('plants').children) {
+  const x = tank.clientWidth * Number(leaf.dataset.position) / 100 + Number(leaf.dataset.offset);
+  let bend = 0;
+  for (const [index,point] of positions) {
+   if (state.fish[index].away) continue;
+   const distance = Math.abs(point.x + 43 - x);
+   const y = point.y + 25;
+   if (distance < 45 && y >= floor - Number(leaf.dataset.height) - 12 && y <= floor) {
+    bend += (1 - distance / 45) * (point.direction ?? 1) * 9;
+   }
+  }
+  leaf.style.setProperty('--fish-bend',`${Math.max(-12,Math.min(12,bend))}deg`);
+ }
 }
 
 function renderInventory() {
@@ -638,7 +660,7 @@ function render() {
   const offset = layer ? Math.ceil(layer / 2) * 8 * (layer % 2 ? 1 : -1) : 0;
   const height = 17 + size * 1.35;
   const depth = 0.76 + 0.05 * (0.5 + 0.5 * Math.sin(position));
-  return `<i style="--plant-color:${seeds[color].color};left:calc(${position}% + ${offset}px);height:${height}px;z-index:${layerAt(depth)}"></i>`;
+  return `<i data-position="${position}" data-offset="${offset}" data-height="${height}" style="--plant-color:${seeds[color].color};--sway-time:${4 + position % 3}s;--sway-delay:${-position % 5}s;left:calc(${position}% + ${offset}px);height:${height}px;z-index:${layerAt(depth)}"></i>`;
  }).join('');
  const seedOptions = seeds.map(({name,color}, i) => `<button class="tile" data-plant-seed="${i}"><span aria-hidden="true" style="color:${color}">✿</span>${name}<small>${state.seedStock[i]} 份</small></button>`).join('');
  const seedCards = byId('plant-seeds');
@@ -658,7 +680,7 @@ function render() {
  const gauges = [
   ['temp','温度',`${state.temp.toFixed(1)} °C`,state.temp,35,'#ff8585'],
   ['oxygen','溶氧',`${state.dissolved.toFixed(2)} / ${tankOxygenLimit(state.temp).toFixed(2)} mg/L`,state.dissolved,tankOxygenLimit(state.temp),'#82cbff'],
-  ['plants','水草',`${state.stems.length}/${stemLimit} 根 · ${Math.round(state.plants)}%`,state.plants,100,'#8ce49f'],
+  ['plants','水草',`${state.stems.length}/${stemLimit} 根 · ${state.plants.toFixed(1)}%`,state.plants,100,'#8ce49f'],
   ['clean','水质',`${Math.round(state.clean)}%`,state.clean,100,'#f0d37a']
  ];
  for (const [id,label,value,num,max,color] of gauges) byId(`gauge-${id}`).innerHTML = `<label class="meter">${label}<span>${value}</span><progress max="${max}" value="${num}" style="accent-color:${color}"></progress></label>`;
@@ -677,7 +699,9 @@ function render() {
  const minutes = Math.max(0,Math.ceil((state.boostUntil - Date.now()) / 60000));
  byId('boost').textContent = minutes ? `生长剂生效中（${state.boosts}）` : `使用生长剂（${state.boosts}）`;
  byId('boost').disabled = minutes > 0;
- byId('water').textContent = [state.light < 0 ? '关灯' : `${lamp}灯`, state.plants > 75 ? '水草过密，耗氧增加' : '', minutes ? `生长加速剩 ${minutes} 分钟` : ''].filter(Boolean).join(' · ');
+ const growth = !state.stems.length ? '' : state.dissolved <= 3 ? '缺氧，水草正在枯萎' :
+  state.light < 0 ? '关灯中，水草暂停生长' : state.plants >= 100 ? '水草覆盖已满' : `水草生长 +${minutes ? 12 : 6}%/小时`;
+ byId('water').textContent = [state.light < 0 ? '关灯' : `${lamp}灯`, growth, state.plants > 75 ? '水草过密，耗氧增加' : '', minutes ? `生长加速剩 ${minutes} 分钟` : ''].filter(Boolean).join(' · ');
  byId('name').innerHTML = fishIcon(selected) + escapeHtml(fishName(selected));
  byId('bio').textContent = `${profile.kind} · 喜欢${profile.toy} · 爱吃${foods[selected + 1].name} · 偏好 ${preferredTemp(selected).join('–')} °C${fish.away ? ` · 离家原因：${fish.reason}` : ''}`;
  byId('stats').innerHTML = [['饱食', fish.food], ['愉悦', fish.mood]].map(([label,value]) => `<label class="meter">${label}<span>${Math.ceil(value)}%</span><progress max="100" value="${value}"></progress></label>`).join('');
