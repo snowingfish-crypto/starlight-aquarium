@@ -188,6 +188,7 @@ state.credits ??= 18;
 state.foodChoice ??= 0;
 state.plantColors ??= state.plants > 0 ? [0] : [];
 state.stems ??= state.plantColors.map((color,index) => ({color,slot:2 + index * 3}));
+for (const stem of state.stems) stem.size ??= state.plants / state.stems.length;
 state.seedStock ??= [0,0];
 state.ownedToys ??= [];
 const lampHues = [0,28,52,147,206,235,278];
@@ -213,6 +214,7 @@ function advance() {
  const oxygenRate = (oxygen.on ? oxygen.level * 0.9 : 0) - residents * 0.12 - (state.plants > 75 ? 0.3 : 0);
  state.dissolved = Math.max(0,Math.min(tankOxygenLimit(state.temp),state.dissolved + hours * oxygenRate));
  if (state.plants > 0) {
+  const previousCoverage = state.plants;
   if (state.light < 0) {
    const previousDark = state.darkHours;
    state.darkHours += hours;
@@ -222,7 +224,7 @@ function advance() {
    if (state.dissolved > 3) state.plants = clamp(state.plants + 6 * (hours + boostHours));
   }
   if (state.dissolved <= 3) state.plants = clamp(state.plants - hours * 3);
-  if (!state.plants) state.stems = [];
+  resizeStems(previousCoverage);
  }
  for (const [index,fish] of state.fish.entries()) {
   if (fish.away) continue;
@@ -237,6 +239,14 @@ function advance() {
    fish.reason = state.dissolved <= 3 ? '缺氧' : fish.food <= 0 ? '太饿' : '心情低落';
   }
  }
+}
+
+function resizeStems(previousCoverage) {
+ if (!state.plants) {
+  state.stems = [];
+  return;
+ }
+ for (const stem of state.stems) stem.size *= state.plants / previousCoverage;
 }
 
 function save() {
@@ -383,10 +393,14 @@ function render() {
   byId('food').dataset.content = options;
  }
  byId('food').value = state.foodChoice;
- byId('plants').innerHTML = state.plants > 0 ? state.stems.map(({color,slot}, i) => {
-  const height = 17 + state.plants * (1 + i % 3 * 0.14);
-  return `<i style="--plant-color:${seeds[color].color};left:${13 + slot * 10.5}%;height:${height}px"></i>`;
- }).join('') : '';
+ const stemsPerSlot = new Map();
+ byId('plants').innerHTML = state.stems.map(({color,slot,size}) => {
+  const layer = stemsPerSlot.get(slot) ?? 0;
+  stemsPerSlot.set(slot,layer + 1);
+  const offset = layer ? Math.ceil(layer / 2) * 8 * (layer % 2 ? 1 : -1) : 0;
+  const height = 17 + size * 1.35;
+  return `<i style="--plant-color:${seeds[color].color};left:calc(${13 + slot * 10.5}% + ${offset}px);height:${height}px"></i>`;
+ }).join('');
  const seedOptions = seeds.map(({name}, i) => `<option value="${i}">${name}（${state.seedStock[i]}）</option>`).join('');
  const seedSelect = byId('seed');
  if (seedSelect.dataset.content !== seedOptions) {
@@ -504,9 +518,11 @@ const actions = {
  trim() {
   if (!state.plants) return '鱼缸里还没有水草。';
   const harvest = Math.min(5,2 + Math.floor(Math.random() * 4));
+  const previousCoverage = state.plants;
   state.plants = clamp(state.plants - 15);
+  resizeStems(previousCoverage);
   state.stock[0] += harvest;
-  if (!state.plants) { state.stems = []; state.darkHours = 0; }
+  if (!state.plants) state.darkHours = 0;
   return `已修剪水草，获得 ${harvest} 份通用颗粒。`;
  },
  plant() {
@@ -514,8 +530,9 @@ const actions = {
   if (!state.seedStock[index]) return '没有这种种子，可以去商店购买。';
   if (state.plants >= 100) return '鱼缸里已经种满了水草。';
   state.seedStock[index]--;
-  state.stems.push({color:index,slot:Math.floor(Math.random() * 8)});
-  state.plants = clamp(state.plants + 25);
+  const size = Math.min(25,100 - state.plants);
+  state.stems.push({color:index,slot:Math.floor(Math.random() * 8),size});
+  state.plants += size;
   return `已种下${seeds[index].name}，水草覆盖率增加。`;
  },
  invite(fish) {
