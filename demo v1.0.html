@@ -15,7 +15,8 @@ main{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:16px
 select,input{font:inherit;color:inherit;background:#182c43;border:1px solid #48647e;border-radius:8px;padding:7px;max-width:100%}
 form,.shop{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}form input{width:135px}
 .sand{position:absolute;inset:auto -5% -30px;height:80px;border-radius:50%;background:radial-gradient(circle,#c9ae79 1px,transparent 1.5px) 0 0/8px 7px,#e6d6a4;overflow:hidden}
-.sand-mark{position:absolute;top:12px;width:42px;height:15px;transform:translateX(-50%);border-radius:50%;background:#bc9c68;box-shadow:inset 0 3px 4px #806744,0 3px 2px #f5e7bf}
+.sand-mark{position:absolute;top:12px;height:8px;transform:translateX(-50%);border-radius:50%;background:linear-gradient(#96784988,#b99a6277 45%,#f4e3b78c);filter:blur(1px)}
+.sand-mark.facility-print{height:11px;border-radius:25% 25% 35% 35%}
 .plants{position:absolute;inset:auto 0 10px;pointer-events:none}
 .plants i{width:24px;border-radius:80% 10% 80% 10%;background:var(--plant-color);transform:rotate(-15deg);opacity:.85}
 .fish{position:absolute;width:85px;padding:0;background:none;border:2px solid transparent;border-radius:100%;z-index:1}
@@ -43,6 +44,9 @@ dialog::backdrop{background:#050911b8}.dialog-head{display:flex;justify-content:
 .tank-props svg{position:absolute;left:var(--prop-x);bottom:24px;transform:translate(-50%,var(--prop-y,0px))}
 .tank-props .facility{width:clamp(170px,29vw,215px);height:auto;opacity:.88;pointer-events:auto;cursor:grab;touch-action:none}
 .tank-props .facility:active{cursor:grabbing}
+.tank-props svg[data-prop]{pointer-events:none;transform:translate(-50%,var(--prop-y,0px)) scale(var(--prop-scale,1))}
+.tank-props svg[data-prop] :is(path,circle,rect,ellipse,polygon){pointer-events:visiblePainted}
+.tank-props svg[data-prop] [data-door]{pointer-events:none}
 .fish-icon{display:inline-block;width:52px;height:auto;vertical-align:middle;flex:none}
 dialog{text-align:center;font-size:17px}dialog .dialog-head{position:relative;display:block;padding:0 76px}
 dialog .dialog-head button{position:absolute;right:0;top:0}dialog form,dialog .actions{justify-content:center}
@@ -429,11 +433,13 @@ function renderInventory() {
 const propLayer = byId('tank-props');
 let facilityDrag;
 const toyMotion = new Map();
-function markSand(x) {
+function markSand(x,width = 30,facility) {
  const sand = byId('sand');
  const mark = document.createElement('i');
  mark.className = 'sand-mark';
  mark.style.left = `${(x + 5) / 1.1}%`;
+ mark.style.width = `${width}px`;
+ if (facility) mark.classList.add('facility-print');
  sand.append(mark);
  if (sand.children.length > 18) sand.firstElementChild.remove();
 }
@@ -448,25 +454,30 @@ function moveToys(now,tank) {
   const centerHeight = 57;
   const liftLimit = Math.max(0,height - 90);
   const rest = floating ? Math.min(liftLimit,height * 0.47 + 9 * Math.sin(now / 820)) : 0;
-  const motion = toyMotion.get(index) ?? {x:(state.facilityX[index] ?? [0,46,0,57][index]) * width / 100,lift:rest,next:now};
+  const motion = toyMotion.get(index) ?? {x:(state.facilityX[index] ?? [0,46,0,57][index]) * width / 100,lift:rest,next:now + 5000};
+  if (motion.holder !== undefined && (state.fish[motion.holder]?.away || now >= motion.release)) {
+   motion.holder = undefined;
+   motion.next = now + 7000 + Math.random() * 5000;
+  }
   if (now >= motion.next) {
    const nearby = [...positions].filter(([fish,point]) => !state.fish[fish].away && fish !== motion.holder &&
     Math.hypot(point.x + 43 - motion.x,point.y + 25 - (height - centerHeight - motion.lift)) < 74 &&
     ![...toyMotion.values()].some(other => other.holder === fish));
-   if (nearby.length && Math.random() < 0.65) {
+   if (nearby.length && Math.random() < (motion.holder === undefined ? 0.30 : 0.12)) {
     motion.holder = nearby[Math.floor(Math.random() * nearby.length)][0];
-    motion.release = now + 1500 + Math.random() * 2600;
+    motion.gripOffset = (Math.random() - 0.5) * 16;
+    motion.release = now + 3000 + Math.random() * 3500;
    }
-   motion.next = now + 300 + Math.random() * 450;
+   motion.next = now + 2200 + Math.random() * 2700;
   }
-  if (state.fish[motion.holder]?.away || now >= motion.release) motion.holder = undefined;
   const carrier = positions.get(motion.holder);
   if (carrier) {
-   const x = Math.max(33,Math.min(width - 33,carrier.x + 43 + carrier.direction * 27));
-   const lift = Math.max(0,Math.min(liftLimit,height - centerHeight - carrier.y - 29));
+   const x = Math.max(33,Math.min(width - 33,carrier.x + 43 + (motion.gripOffset ?? 0)));
+   const lift = Math.max(0,Math.min(liftLimit,height - centerHeight - carrier.y - 47));
    motion.x += (x - motion.x) * 0.13;
    motion.lift += (lift - motion.lift) * 0.13;
-   prop.style.zIndex = layerAt(carrier.depth);
+   motion.depth = carrier.depth;
+   prop.style.zIndex = Math.max(1,layerAt(motion.depth) - 1);
   } else {
    const before = motion.lift;
    motion.lift += (rest - motion.lift) * 0.034;
@@ -474,9 +485,10 @@ function moveToys(now,tank) {
     motion.lift = 0;
     if (before >= 1) markSand(motion.x / width * 100);
    }
-   prop.style.zIndex = layerAt(propDepth[index]);
+   prop.style.zIndex = layerAt(motion.depth ?? propDepth[index]);
   }
   toyMotion.set(index,motion);
+  prop.style.setProperty('--prop-scale',carrier ? '0.74' : '1');
   prop.style.setProperty('--prop-x',`${motion.x / width * 100}%`);
   prop.style.setProperty('--prop-y',`${-motion.lift}px`);
  }
@@ -515,7 +527,7 @@ function releaseFacility(event) {
  save();
  const prop = propLayer.querySelector(`[data-prop="${id}"]`);
  if (id < 4 && !reducedMotion.matches) {
-  toyMotion.set(id,{x:x * byId('tank').clientWidth / 100,lift,next:performance.now() + 400});
+  toyMotion.set(id,{x:x * byId('tank').clientWidth / 100,lift,depth:toyMotion.get(id)?.depth,next:performance.now() + 7000});
   return;
  }
  if (!prop || reducedMotion.matches) {
@@ -528,7 +540,14 @@ function releaseFacility(event) {
   const remaining = Math.max(0,lift - sinkingDistance((now - start) / 1000));
   prop.style.setProperty('--prop-y',`${-remaining}px`);
   if (remaining) requestAnimationFrame(sink);
-  else if (lift > 5) markSand(x);
+  else if (lift > 5) {
+   const width = prop.getBoundingClientRect().width;
+   if (id === 4) {
+    const offset = width * 0.36 / byId('tank').clientWidth * 100;
+    markSand(x - offset,width * 0.19,true);
+    markSand(x + offset,width * 0.19,true);
+   } else markSand(x,width * 0.72,true);
+  }
  }
  prop.style.setProperty('--prop-y',`${-lift}px`);
  requestAnimationFrame(sink);
@@ -770,7 +789,9 @@ function play(indices, game) {
   const gain = Math.min(100 - fish.mood, index === game ? 20 : 10);
   if (gain > 0) state.credits++;
   fish.mood += gain;
-  results.push({index,favorite:index === game,text:`${fishName(index)}：${Math.round(before)}% → ${Math.round(fish.mood)}%（+${Math.round(gain * 10) / 10}%）`});
+  const displayedBefore = Math.round(before);
+  const displayedAfter = Math.round(fish.mood);
+  results.push({index,favorite:index === game,text:`${fishName(index)}：${displayedBefore}% → ${displayedAfter}%（+${displayedAfter - displayedBefore}%）`});
  }
  return results;
 }
