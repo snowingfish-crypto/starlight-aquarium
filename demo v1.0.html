@@ -15,12 +15,11 @@ main{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:16px
 select,input{font:inherit;color:inherit;background:#182c43;border:1px solid #48647e;border-radius:8px;padding:7px;max-width:100%}
 form,.shop{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}form input{width:135px}
 .sand{position:absolute;inset:auto -5% -30px;height:80px;border-radius:50%;background:#284355}
-.plants{position:absolute;inset:auto 0 10px;pointer-events:none;display:flex;align-items:end;justify-content:space-around;z-index:2}
+.plants{position:absolute;inset:auto 0 10px;pointer-events:none}
 .plants i{width:24px;border-radius:80% 10% 80% 10%;background:var(--plant-color);transform:rotate(-15deg);opacity:.85}
 .fish{position:absolute;width:85px;padding:0;background:none;border:2px solid transparent;border-radius:100%;z-index:1}
 .fish[aria-pressed=true]{border-color:#defaff}.fish svg{display:block;width:100%;filter:drop-shadow(0 0 10px currentColor)}
 .fish:hover,.fish[aria-pressed=true]{background:transparent}
-.fish.through-house{z-index:0}
 dialog{width:min(520px,calc(100% - 32px));color:inherit;background:#131e2e;border:1px solid #48647e;border-radius:18px;padding:20px}
 dialog::backdrop{background:#050911b8}.dialog-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin-top:12px}
@@ -28,25 +27,25 @@ dialog::backdrop{background:#050911b8}.dialog-head{display:flex;justify-content:
 .choices{display:grid;gap:10px;margin:12px 0}.choices label{display:flex;gap:8px;align-items:center}
 .swatches{display:flex;align-items:center;gap:5px}.swatch{width:20px;height:20px;padding:0;border-radius:4px;background:var(--swatch)}
 .swatch:hover,.swatch[aria-pressed=true]{background:var(--swatch);outline:1px solid white;outline-offset:2px}
-.ripple{position:absolute;width:44px;height:44px;border:2px solid #e4fbff;border-radius:50%;pointer-events:none;z-index:3;animation:knock .6s ease-out both}
+.ripple{position:absolute;width:44px;height:44px;border:2px solid #e4fbff;border-radius:50%;pointer-events:none;z-index:120;animation:knock .6s ease-out both}
 @keyframes knock{from{opacity:1;transform:translate(-50%,-50%) scale(.25)}to{opacity:0;transform:translate(-50%,-50%) scale(2.3)}}
 .results{padding-left:22px}.results li{margin:7px 0}
 .gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:12px}
 .gauges label{padding:8px;background:#182c43;border-radius:8px}
-.device{position:absolute;bottom:20px;left:12px;z-index:3}.heater{left:auto;right:12px}
+.device{position:absolute;bottom:20px;left:12px;z-index:110}.heater{left:auto;right:12px}
 .device svg{display:block;width:48px;height:42px;margin:auto}.device small{display:block}
 .device .power{fill:#647488}.device[aria-pressed=true] .power{fill:#90ffe0}
-.tank-props{position:absolute;inset:auto 8% 24px;display:flex;justify-content:space-around;align-items:end;pointer-events:none;z-index:0}
-.tank-props svg{width:44px;height:44px;filter:drop-shadow(0 3px 4px #081427)}
+.tank-props{position:absolute;inset:auto 8% 24px;display:flex;justify-content:space-around;align-items:end;pointer-events:none}
+.tank-props svg{position:relative;width:44px;height:44px;filter:drop-shadow(0 3px 4px #081427)}
 .tank-props .facility{width:clamp(170px,29vw,215px);height:auto;opacity:.78}
 .plants{display:block}.plants i{position:absolute;bottom:0;transform:translateX(-50%) rotate(-15deg)}
-.bubbles{position:absolute;left:12px;bottom:53px;pointer-events:none;z-index:4}
+.bubbles{position:absolute;left:12px;bottom:53px;pointer-events:none;z-index:115}
 .bubbles i{position:absolute;left:var(--x);bottom:0;width:var(--size);height:var(--size);border:1px solid #a5eaffbd;background:#8cd8ff24;border-radius:50%;animation:bubble var(--duration) var(--delay) infinite ease-out}
 .bubbles i::after{content:"";position:absolute;inset:-5px;border:1px dotted #c4f4ff;border-radius:50%;animation:burst var(--duration) var(--delay) infinite}
 @keyframes bubble{0%{opacity:0;transform:translate(0,0) scale(1)}12%{opacity:.8}80%{opacity:.7;transform:translate(var(--drift),-100px) scale(.55)}90%,100%{opacity:0;transform:translate(var(--drift),-110px) scale(1.2)}}
 @keyframes burst{0%,78%,100%{opacity:0}83%{opacity:1}94%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.bubbles{display:none}}
-.bite{position:absolute;z-index:4;pointer-events:none;animation:bite 1.25s ease-out both}
+.bite{position:absolute;z-index:115;pointer-events:none;animation:bite 1.25s ease-out both}
 @keyframes bite{from{opacity:1;transform:translate(-50%,-22px)}70%{opacity:1}to{opacity:0;transform:translate(-50%,14px)}}
 button{font:inherit;color:inherit;background:#223750;border:1px solid #48647e;border-radius:9px;padding:8px 12px;cursor:pointer}
 button:hover,button[aria-pressed=true]{background:#304e68}button:focus-visible{outline:2px solid #8ef7ed;outline-offset:3px}
@@ -156,6 +155,9 @@ const toys = ['追光棒','泡泡球',null,'镜面球','小屋','沉船'];
 const toyIcons = ['🔦','🫧','','🪩','🏠','⚓'];
 const preferredTemp = index => index === 0 ? [10,20] : [15,25];
 const tankOxygenLimit = temp => 14.652 - 0.41022 * temp + 0.007991 * temp ** 2 - 0.000077774 * temp ** 3;
+const stemLimit = 8;
+const layerAt = depth => 1 + Math.round(clamp(depth * 100));
+const propDepth = [0.64,0.68,0,0.73,0.62,0.7];
 const propShapes = [
  '<path d="M14 34 34 14m-3-3 6 6" stroke="#f5d47e" stroke-width="6" stroke-linecap="round"/><path d="m35 7 2-4m5 8 4-2" stroke="#fff0b4" stroke-width="2"/>',
  '<circle cx="24" cy="27" r="13" fill="#569db0" stroke="#abf5ed" stroke-width="2"/><circle cx="20" cy="23" r="4" fill="#d8fffc"/><circle cx="36" cy="10" r="4" fill="none" stroke="#abf5ed"/>',
@@ -248,7 +250,9 @@ function resizeStems(previousCoverage) {
   state.stems = [];
   return;
  }
- for (const stem of state.stems) stem.size *= state.plants / previousCoverage;
+ if (state.plants === previousCoverage) return;
+ const total = state.stems.reduce((sum,stem) => sum + stem.size,0);
+ for (const stem of state.stems) stem.size *= state.plants / total;
 }
 
 function save() {
@@ -322,9 +326,10 @@ function swim(now) {
    let y = (0.43 + 0.13 * Math.sin(angle * 1.7 + index) + (index - 2) * 0.09) * height;
    const origin = previous ?? {x,y};
    const scared = reacting && knock.scared === index;
-   const visitTime = (now + index * 4600) % 26000;
+   const visitClock = now + index * 4600;
+   const visitTime = visitClock % 26000;
    const visiting = opening && visitTime < 7800;
-   button.classList.toggle('through-house', Boolean(visiting && visitTime >= 1900));
+   let doorwayDepth;
    if (reacting) {
     const offset = index * Math.PI * 2 / species.length + (now - knock.start) / 360;
     const targetX = scared ? (knock.x < tank.clientWidth / 2 ? width : 0) : knock.x - button.offsetWidth / 2 + 42 * Math.cos(offset);
@@ -334,6 +339,8 @@ function swim(now) {
    } else if (visiting) {
     const travel = Math.max(0,Math.min(1,(visitTime - 1900) / 4600));
     const progress = index % 2 ? 1 - travel : travel;
+    const direction = (Math.floor(visitClock / 26000) + index) % 2 ? -1 : 1;
+    doorwayDepth = propDepth[4] + direction * (travel - 0.5) * 0.26;
     const span = opening.width + button.offsetWidth * 1.4;
     const doorX = opening.left - tankRect.left - button.offsetWidth * 1.2;
     const doorY = opening.top - tankRect.top + (opening.height - button.offsetHeight) / 2;
@@ -348,10 +355,13 @@ function swim(now) {
    const fraction = Math.min(1 - Math.exp(-elapsed / 100), maxStep / (Math.hypot(dx,dy) || 1));
    x = origin.x + dx * fraction;
    y = origin.y + dy * fraction;
+   const targetDepth = doorwayDepth ?? (y + button.offsetHeight / 2) / tank.clientHeight + 0.22 * Math.sin(angle * 0.73 + index);
+   const depth = origin.depth === undefined ? targetDepth : origin.depth + (targetDepth - origin.depth) * (1 - Math.exp(-elapsed / 160));
    const direction = Math.abs(x - origin.x) < 0.02 ? origin.direction ?? 1 : Math.sign(x - origin.x);
-   positions.set(index, {x,y,direction,time:now,angle});
+   positions.set(index, {x,y,direction,time:now,angle,depth});
    button.style.left = `${x}px`;
    button.style.top = `${y}px`;
+   button.style.zIndex = layerAt(depth);
    button.firstElementChild.style.transform = `scaleX(${direction})`;
   }
  }
@@ -376,7 +386,7 @@ function renderInventory() {
  }
  const props = byId('tank-props');
  const visible = [4,0,1,3,5].filter(i => state.ownedToys.includes(i)).map(i =>
-  `<svg class="${i >= 4 ? 'facility' : ''}" viewBox="${i >= 4 ? '3 7 42 36' : '0 0 48 48'}" role="img" aria-label="${toys[i]}"><title>${toys[i]}</title>${propShapes[i]}</svg>`).join('');
+  `<svg class="${i >= 4 ? 'facility' : ''}" style="z-index:${layerAt(propDepth[i])}" viewBox="${i >= 4 ? '3 7 42 36' : '0 0 48 48'}" role="img" aria-label="${toys[i]}"><title>${toys[i]}</title>${propShapes[i]}</svg>`).join('');
  if (props.dataset.content !== visible) {
   props.innerHTML = visible;
   props.dataset.content = visible;
@@ -416,7 +426,8 @@ function render() {
   stemsPerSlot.set(band,layer + 1);
   const offset = layer ? Math.ceil(layer / 2) * 8 * (layer % 2 ? 1 : -1) : 0;
   const height = 17 + size * 1.35;
-  return `<i style="--plant-color:${seeds[color].color};left:calc(${position}% + ${offset}px);height:${height}px"></i>`;
+  const depth = 0.58 + 0.19 * (0.5 + 0.5 * Math.sin(position));
+  return `<i style="--plant-color:${seeds[color].color};left:calc(${position}% + ${offset}px);height:${height}px;z-index:${layerAt(depth)}"></i>`;
  }).join('');
  const seedOptions = seeds.map(({name}, i) => `<option value="${i}">${name}（${state.seedStock[i]}）</option>`).join('');
  const seedSelect = byId('seed');
@@ -438,7 +449,7 @@ function render() {
  const gauges = [
   ['温度',`${state.temp.toFixed(1)} °C`,state.temp,35,'#ff8585'],
   ['溶氧',`${state.dissolved.toFixed(2)} / ${tankOxygenLimit(state.temp).toFixed(2)} mg/L`,state.dissolved,tankOxygenLimit(state.temp),'#82cbff'],
-  ['水草',`${Math.round(state.plants)}%`,state.plants,100,'#8ce49f'],
+  ['水草',`${state.stems.length}/${stemLimit} 根 · ${Math.round(state.plants)}%`,state.plants,100,'#8ce49f'],
   ['水质',`${Math.round(state.clean)}%`,state.clean,100,'#f0d37a']
  ];
  byId('gauges').innerHTML = gauges.map(([label,value,num,max,color]) => `<label class="meter">${label}<span>${value}</span><progress max="${max}" value="${num}" style="accent-color:${color}"></progress></label>`).join('');
@@ -545,14 +556,14 @@ const actions = {
  plant() {
   const index = Number(byId('seed').value);
   if (!state.seedStock[index]) return '没有这种种子，可以去商店购买。';
-  if (state.plants >= 100) return '鱼缸里已经种满了水草。';
+  if (state.stems.length >= stemLimit) return '鱼缸最多能种 8 根水草。';
   state.seedStock[index]--;
-  const size = Math.min(25,100 - state.plants);
+  const size = 100 / stemLimit;
   const candidates = Array.from({length:5}, () => 5 + Math.random() * 90);
   const clearance = position => Math.min(100,...state.stems.map(stem => Math.abs(stem.position - position)));
   const position = candidates.reduce((best,candidate) => clearance(candidate) > clearance(best) ? candidate : best);
   state.stems.push({color:index,position,size});
-  state.plants += size;
+  state.plants = clamp(state.plants + size);
   return `已种下${seeds[index].name}，水草覆盖率增加。`;
  },
  invite(fish) {
