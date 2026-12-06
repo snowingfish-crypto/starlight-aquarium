@@ -35,8 +35,15 @@ dialog::backdrop{background:#050911b8}.dialog-head{display:flex;justify-content:
 .gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:12px}
 .gauges label{padding:8px;background:#182c43;border-radius:8px}
 .gauge-actions{display:grid;gap:5px;margin-top:6px}
-.tank-toolbar,.feeding-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
-.tank-toolbar .swatches{margin-left:auto}
+.tank-toolbar,.feeding-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.feeding-toolbar{justify-content:space-between;margin-bottom:10px}
+.gauges{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-areas:"temp oxygen plants clean" "lights lights planting cleaning"}
+#gauge-temp{grid-area:temp}#gauge-oxygen{grid-area:oxygen}#gauge-plants{grid-area:plants}#gauge-clean{grid-area:clean}
+.gauge-lights{grid-area:lights;padding:9px;background:#182c43;border-radius:8px;align-self:start}
+.planting-actions{grid-area:planting}.cleaning-actions{grid-area:cleaning}
+.gauge-lights .swatches{margin-top:7px;flex-wrap:wrap}
+.gauge-actions{margin-top:0}
+@media(max-width:920px){.gauges{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"temp oxygen" "lights lights" "plants clean" "planting cleaning"}}
 .device{position:absolute;bottom:20px;left:12px;z-index:110}.heater{left:auto;right:12px}
 .device svg{display:block;width:58px;height:50px;margin:auto}
 .device,.device:hover,.device[aria-pressed=true]{background:transparent;border:0;padding:0}
@@ -84,15 +91,16 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
 <header><h1>星光鱼缸 <small>v1.0</small></h1><div><small id="save"></small> <button id="reset">重置</button></div></header>
 <main>
  <section class="panel" aria-label="鱼缸">
-  <div class="tank-toolbar">
-   <button id="open-shop"><span aria-hidden="true">🛒</span> 商店</button>
-   <button id="open-bag"><span aria-hidden="true">🎒</span> 背包</button>
-   <button id="open-play"><span aria-hidden="true">🎮</span> 一起玩</button>
-   <div class="swatches" id="light" role="group" aria-label="灯光"></div>
-  </div>
   <div class="feeding-toolbar">
-   <button class="primary" data-action="feedAll">全缸投喂</button>
-   <details class="tank-food" id="tank-food"><summary id="food-current"></summary><div class="tiles" id="food"></div></details>
+   <div class="tank-toolbar">
+    <button class="primary" data-action="feedAll">全缸投喂</button>
+    <details class="tank-food" id="tank-food"><summary id="food-current"></summary><div class="tiles" id="food"></div></details>
+   </div>
+   <div class="tank-toolbar" aria-label="鱼缸功能">
+    <button id="open-shop"><span aria-hidden="true">🛒</span> 商店</button>
+    <button id="open-bag"><span aria-hidden="true">🎒</span> 背包</button>
+    <button id="open-play"><span aria-hidden="true">🎮</span> 一起玩</button>
+   </div>
   </div>
   <div class="tank" id="tank"><div class="sand" id="sand"></div><div id="swimmers"></div><div class="plants" id="plants" aria-hidden="true"></div><div id="tank-props" class="tank-props"></div>
    <svg class="airline" viewBox="0 0 56 300" preserveAspectRatio="none" aria-hidden="true"><path d="M12 -5v252q0 25 25 25h11v28" fill="none" stroke="#bdeeff" stroke-opacity=".33" stroke-width="5"/><path d="M12 -5v252q0 25 25 25h11v28" fill="none" stroke="#587e92" stroke-opacity=".35" stroke-width="2"/></svg>
@@ -101,10 +109,13 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
    <div class="bubbles" id="bubbles" aria-hidden="true" hidden></div>
   </div>
   <div id="gauges" class="gauges" aria-label="鱼缸仪表盘">
-   <div><div id="gauge-temp"></div></div>
-   <div><div id="gauge-oxygen"></div></div>
-   <div><div id="gauge-plants"></div><div class="gauge-actions"><button id="open-plant">种植水草</button><button data-action="trim">修剪水草</button><button id="boost" data-action="boost">使用生长剂</button></div></div>
-   <div><div id="gauge-clean"></div><div class="gauge-actions"><button data-action="clean">清理鱼缸</button></div></div>
+   <div id="gauge-temp"></div>
+   <div id="gauge-oxygen"></div>
+   <div id="gauge-plants"></div>
+   <div id="gauge-clean"></div>
+   <div class="gauge-lights"><strong>灯光</strong><div class="swatches" id="light" role="group" aria-label="灯光"></div></div>
+   <div class="gauge-actions planting-actions"><button id="open-plant">种植水草</button><button data-action="trim">修剪水草</button><button id="boost" data-action="boost">使用生长剂</button></div>
+   <div class="gauge-actions cleaning-actions"><button data-action="clean">清理鱼缸</button></div>
   </div>
   <p class="info muted" id="water"></p>
   <p id="status" role="status">选一条鱼，看看它喜欢什么。</p>
@@ -347,6 +358,7 @@ function swim(now) {
  const reacting = knock && now - knock.start < 2000;
  if (!reducedMotion.matches) {
   const tank = byId('tank');
+  const ball = reacting ? null : bubbleBallTarget(now,tank);
   const door = state.ownedToys.includes(4) && !reacting ? byId('tank-props').querySelector('[data-door]') : null;
   const opening = door?.getBoundingClientRect();
   const tankRect = opening && tank.getBoundingClientRect();
@@ -383,6 +395,9 @@ function swim(now) {
     const targetY = scared ? (knock.y < tank.clientHeight / 2 ? height * 0.85 : height * 0.15) : knock.y - button.offsetHeight / 2 + 34 * Math.sin(offset);
     x = Math.max(0, Math.min(width, targetX + (scared ? 28 : 16) * Math.cos(offset)));
     y = Math.max(0, Math.min(height, targetY + 14 * Math.sin(offset)));
+   } else if (ball?.fish === index) {
+    x = Math.max(0,Math.min(width,ball.x - button.offsetWidth / 2 + 20 * Math.cos(now / 430)));
+    y = Math.max(0,Math.min(height,ball.y - button.offsetHeight / 2 + 16 * Math.sin(now / 550)));
    } else if (visiting) {
     const travel = Math.max(0,Math.min(1,(visitTime - 1900) / 4600));
     const progress = index % 2 ? 1 - travel : travel;
@@ -444,6 +459,28 @@ function renderInventory() {
 const propLayer = byId('tank-props');
 let facilityDrag;
 const toyMotion = new Map();
+function bubbleBallTarget(now,tank) {
+ const ball = toyMotion.get(1);
+ if (!ball || ball.holder !== undefined || facilityDrag?.id === 1 || now + 3000 < ball.next) return null;
+ const x = ball.x;
+ const y = tank.clientHeight - 57 - ball.lift;
+ const available = index => !state.fish[index]?.away &&
+  positions.has(index) && ![...toyMotion.values()].some(toy => toy.holder === index);
+ if (!available(ball.visitor) || now >= ball.visitUntil) {
+  let bestDistance = Infinity;
+  ball.visitor = undefined;
+  for (const [index,point] of positions) {
+   if (!available(index)) continue;
+   const distance = Math.hypot(point.x + 43 - x,point.y + 25 - y);
+   if (distance < bestDistance) {
+    ball.visitor = index;
+    bestDistance = distance;
+   }
+  }
+  ball.visitUntil = now + 8500;
+ }
+ return ball.visitor === undefined ? null : {fish:ball.visitor,x,y};
+}
 function markSand(x,width = 30,facility) {
  const sand = byId('sand');
  const mark = document.createElement('i');
@@ -478,6 +515,7 @@ function moveToys(now,tank) {
     ![...toyMotion.values()].some(other => other.holder === fish));
    if (nearby.length && Math.random() < (motion.holder === undefined ? 0.50 : 0.12)) {
     motion.holder = nearby[Math.floor(Math.random() * nearby.length)][0];
+    motion.visitor = undefined;
     motion.gripOffset = (Math.random() - 0.5) * 16;
     motion.release = now + 3000 + Math.random() * 3500;
    }
