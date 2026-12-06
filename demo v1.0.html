@@ -33,11 +33,22 @@ dialog::backdrop{background:#050911b8}.dialog-head{display:flex;justify-content:
 .gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:12px}
 .gauges label{padding:8px;background:#182c43;border-radius:8px}
 .device{position:absolute;bottom:20px;left:12px;z-index:110}.heater{left:auto;right:12px}
-.device svg{display:block;width:48px;height:42px;margin:auto}.device small{display:block}
+.device svg{display:block;width:58px;height:50px;margin:auto}.device small{position:absolute;bottom:-10px;left:50%;transform:translateX(-50%);white-space:nowrap}
+.device,.device:hover,.device[aria-pressed=true]{background:transparent;border:0;padding:0}
+.airline{position:absolute;inset:0 auto 40px 0;width:56px;height:calc(100% - 40px);pointer-events:none;z-index:2}
 .device .power{fill:#647488}.device[aria-pressed=true] .power{fill:#90ffe0}
-.tank-props{position:absolute;inset:auto 8% 24px;display:flex;justify-content:space-around;align-items:end;pointer-events:none}
+.tank-props{position:absolute;inset:0;pointer-events:none}
 .tank-props svg{position:relative;width:44px;height:44px;filter:drop-shadow(0 3px 4px #081427)}
-.tank-props .facility{width:clamp(170px,29vw,215px);height:auto;opacity:.78}
+.tank-props svg{position:absolute;left:var(--prop-x);bottom:24px;transform:translate(-50%,var(--prop-y,0px))}
+.tank-props .facility{width:clamp(170px,29vw,215px);height:auto;opacity:.88;pointer-events:auto;cursor:grab;touch-action:none}
+.tank-props .facility:active{cursor:grabbing}
+.fish-icon{display:inline-block;width:52px;height:auto;vertical-align:middle;flex:none}
+dialog{text-align:center;font-size:17px}dialog .dialog-head{position:relative;display:block;padding:0 76px}
+dialog .dialog-head button{position:absolute;right:0;top:0}dialog form,dialog .actions{justify-content:center}
+.results{padding:0;list-style:none}.results li{display:flex;align-items:center;justify-content:center;gap:7px}
+.fish-choices input{position:absolute;opacity:0}.fish-choices label{cursor:pointer;border:1px solid #48647e;border-radius:9px;background:#223750;padding:6px}
+.fish-choices label:has(input:checked){outline:2px solid #8ef7ed;background:#304e68}
+.fish-choices label:focus-within{outline:2px solid #8ef7ed}.fish-choices .fish-icon{width:64px}.game-icon{font-size:30px}
 .plants{display:block}.plants i{position:absolute;bottom:0;transform:translateX(-50%) rotate(-15deg)}
 .bubbles{position:absolute;left:12px;bottom:53px;pointer-events:none;z-index:115}
 .bubbles i{position:absolute;left:var(--x);bottom:0;width:var(--size);height:var(--size);border:1px solid #a5eaffbd;background:#8cd8ff24;border-radius:50%;animation:bubble var(--duration) var(--delay) infinite ease-out}
@@ -60,8 +71,9 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
 <main>
  <section class="panel" aria-label="鱼缸">
   <div class="tank" id="tank"><div class="sand"></div><div id="swimmers"></div><div class="plants" id="plants" aria-hidden="true"></div><div id="tank-props" class="tank-props"></div>
+   <svg class="airline" viewBox="0 0 56 300" preserveAspectRatio="none" aria-hidden="true"><path d="M12 -5v252q0 25 25 25h11v28" fill="none" stroke="#bdeeff" stroke-opacity=".33" stroke-width="5"/><path d="M12 -5v252q0 25 25 25h11v28" fill="none" stroke="#587e92" stroke-opacity=".35" stroke-width="2"/></svg>
    <button class="device" data-action="oxygen" id="oxygen"><svg viewBox="0 0 56 48" aria-hidden="true"><path d="M6 22V12q0-6 6-6h33v24" fill="none" stroke="#86bfd9" stroke-width="3"/><rect x="5" y="24" width="46" height="19" rx="7" fill="#527e96" stroke="#a6d5e6"/><path d="M15 31h16m-16 5h16" stroke="#c7e8f1" stroke-width="2"/><circle class="power" cx="42" cy="34" r="3"/><g fill="none" stroke="#a4e9ff"><circle cx="24" cy="15" r="4"/><circle cx="34" cy="20" r="2.5"/><circle cx="30" cy="7" r="2"/></g></svg><small></small></button>
-   <button class="device heater" data-action="heater" id="heater"><svg viewBox="0 0 56 48" aria-hidden="true"><path d="M29 10V4h16" fill="none" stroke="#86a4ba" stroke-width="3"/><rect x="18" y="8" width="20" height="37" rx="8" fill="#293b51" stroke="#b5c5d6" stroke-width="2"/><path d="m27 20 5 4-7 4 7 4-7 4" fill="none" stroke="#ff986d" stroke-width="2"/><circle class="power" cx="28" cy="15" r="2.5"/></svg><small></small></button>
+   <button class="device heater" data-action="heater" id="heater" title="密封潜水加热棒"><svg viewBox="0 0 56 48" aria-hidden="true"><path d="M29 10V4h16" fill="none" stroke="#86a4ba" stroke-width="3"/><circle cx="14" cy="17" r="6" fill="#738aa3" opacity=".6"/><circle cx="14" cy="35" r="6" fill="#738aa3" opacity=".6"/><rect x="18" y="8" width="20" height="37" rx="8" fill="#476179" fill-opacity=".6" stroke="#b5e1e9" stroke-width="2"/><path d="M19 14h18M19 39h18" stroke="#344658" stroke-width="3"/><path d="m27 20 5 4-7 4 7 4-7 4" fill="none" stroke="#ff986d" stroke-width="2"/><circle class="power" cx="28" cy="16" r="2.5"/></svg><small></small></button>
    <div class="bubbles" id="bubbles" aria-hidden="true" hidden></div>
   </div>
   <div id="gauges" class="gauges" aria-label="鱼缸仪表盘"></div>
@@ -118,7 +130,7 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
 </dialog>
 <dialog id="play-dialog" aria-labelledby="play-title">
  <div class="dialog-head"><h2 id="play-title">选择要和哪些鱼玩？</h2><button data-close>关闭</button></div>
- <section id="pick-fish"><div id="play-fish" class="choices"></div><button id="play-next" disabled>下一步</button></section>
+ <section id="pick-fish"><div id="play-fish" class="tiles fish-choices"></div><div class="actions"><button id="play-next" disabled>下一步</button></div></section>
  <section id="pick-game" hidden><div id="play-games" class="tiles"></div><div class="actions"><button id="play-back">上一步</button></div></section>
 </dialog>
 <dialog id="reset-dialog" aria-labelledby="reset-title">
@@ -176,7 +188,7 @@ let selected = 0;
 let storageWorks = true;
 function freshState() {
  return {fish:species.map(() => ({food:85, mood:85, away:false})), clean:80, plants:0,
-  stems:[], seedStock:[0,0], ownedToys:[], darkHours:0, boostUntil:0, boosts:0,
+  stems:[], seedStock:[0,0], ownedToys:[], facilityX:{}, darkHours:0, boostUntil:0, boosts:0,
   temp:20, dissolved:8, devices:{oxygen:{on:false,level:1},heater:{on:false,level:1}},
   light:4, stock:foods.map((_, index) => index === 0 ? 5 : 0), credits:18, foodChoice:0, time:Date.now()};
 }
@@ -195,6 +207,7 @@ for (const stem of state.stems) stem.size ??= state.plants / state.stems.length;
 for (const stem of state.stems) stem.position ??= 6 + stem.slot * 12;
 state.seedStock ??= [0,0];
 state.ownedToys ??= [];
+state.facilityX ??= {};
 const lampHues = [0,28,52,147,206,235,278];
 byId('light').innerHTML = lights.map(([name], i) => `<button class="swatch" data-light="${i}" title="${name}灯" aria-label="${name}灯" style="--swatch:${name === '白' ? '#edf4f8' : `hsl(${lampHues[i]} 70% 47%)`}"></button>`).join('') + '<button class="swatch" data-light="-1" aria-label="关灯" title="关灯" style="--swatch:#273343">／</button>';
 byId('fish-name').value = fishName(selected);
@@ -204,7 +217,7 @@ for (const [category,indices] of [['toy',[0,1,3]],['facility',[4,5]]]) {
  byId(`shop-${category}`).innerHTML = indices.map(i => `<button class="tile" data-toy-buy="${i}"><span aria-hidden="true">${toyIcons[i]}</span>${toys[i]}${i === 5 ? '<small>提供躲藏处，愉悦下降速度减 10%</small>' : ''}<small>${toyPrice} 星币</small></button>`).join('');
 }
 byId('bubbles').innerHTML = Array.from({length:9}, (_,i) => `<i style="--size:${4 + i % 6}px;--x:${9 + (i * 17) % 63}px;--drift:${(i % 5 - 2) * 6}px;--duration:${3.1 + i % 4 * 0.55}s;--delay:${-i * 0.72}s"></i>`).join('');
-byId('play-games').innerHTML = species.map(({toy}, i) => `<button class="tile" data-game="${i}">${toy}<small></small></button>`).join('');
+byId('play-games').innerHTML = species.map(({toy}, i) => `<button class="tile" data-game="${i}"><span class="game-icon" aria-hidden="true">${i === 2 ? '🌿' : toyIcons[i]}</span>${toy}<small></small></button>`).join('');
 
 function advance() {
  const now = Date.now();
@@ -262,10 +275,13 @@ function save() {
 }
 
 function fishButton(index) {
- const {color,x,y} = species[index];
+ const {x,y} = species[index];
  const name = escapeHtml(fishName(index));
- return `<button class="fish" data-fish="${index}" aria-label="${name}" aria-pressed="${selected === index}" style="left:${x}%;top:${y}%;color:${color}">
- <svg viewBox="0 0 100 58" aria-hidden="true"><path fill="currentColor" d="M30 27 5 10Q0 29 5 48L30 32Z"/><path fill="currentColor" d="M18 29Q44 -3 76 15Q98 25 94 33Q68 61 30 42Z"/><path fill="#ffffff55" d="M44 30Q60 24 69 34L51 42Z"/><circle cx="79" cy="26" r="4" fill="#102034"/><circle cx="80" cy="25" r="1" fill="white"/></svg></button>`;
+ return `<button class="fish" data-fish="${index}" aria-label="${name}" aria-pressed="${selected === index}" style="left:${x}%;top:${y}%">${fishIcon(index)}</button>`;
+}
+
+function fishIcon(index) {
+ return `<svg class="fish-icon" style="color:${species[index].color}" viewBox="0 0 100 58" aria-hidden="true"><path fill="currentColor" d="M30 27 5 10Q0 29 5 48L30 32Z"/><path fill="currentColor" d="M18 29Q44 -3 76 15Q98 25 94 33Q68 61 30 42Z"/><path fill="#ffffff55" d="M44 30Q60 24 69 34L51 42Z"/><circle cx="79" cy="26" r="4" fill="#102034"/><circle cx="80" cy="25" r="1" fill="white"/></svg>`;
 }
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -304,7 +320,7 @@ function knockGlass(event) {
  } catch { /* The ripple still works if audio is unavailable. */ }
 }
 byId('tank').addEventListener('pointerdown', event => {
- if (event.button === 0 && !event.target.closest('.device')) knockGlass(event);
+ if (event.button === 0 && !event.target.closest('.device,.facility')) knockGlass(event);
 });
 function swim(now) {
  const reacting = knock && now - knock.start < 2000;
@@ -386,12 +402,63 @@ function renderInventory() {
  }
  const props = byId('tank-props');
  const visible = [4,0,1,3,5].filter(i => state.ownedToys.includes(i)).map(i =>
-  `<svg class="${i >= 4 ? 'facility' : ''}" style="z-index:${layerAt(propDepth[i])}" viewBox="${i >= 4 ? '3 7 42 36' : '0 0 48 48'}" role="img" aria-label="${toys[i]}"><title>${toys[i]}</title>${propShapes[i]}</svg>`).join('');
- if (props.dataset.content !== visible) {
+  `<svg class="${i >= 4 ? 'facility' : ''}" data-prop="${i}" style="--prop-x:${state.facilityX[i] ?? [0,46,0,57,28,72][i]}%;z-index:${layerAt(propDepth[i])}" viewBox="${i >= 4 ? '3 7 42 36' : '0 0 48 48'}" role="img" aria-label="${toys[i]}"><title>${toys[i]}</title>${propShapes[i]}</svg>`).join('');
+ if (!facilityDrag && props.dataset.content !== visible) {
   props.innerHTML = visible;
   props.dataset.content = visible;
  }
 }
+
+const propLayer = byId('tank-props');
+let facilityDrag;
+function sinkingDistance(seconds) {
+ const drag = 3.8;
+ const terminal = 135;
+ return terminal * (seconds - (1 - Math.exp(-drag * seconds)) / drag);
+}
+propLayer.addEventListener('pointerdown', event => {
+ const prop = event.target.closest('.facility');
+ if (!prop || event.button !== 0 || facilityDrag) return;
+ const tank = byId('tank').getBoundingClientRect();
+ const box = prop.getBoundingClientRect();
+ const id = Number(prop.dataset.prop);
+ facilityDrag = {id,prop,pointer:event.pointerId,tank,dx:event.clientX - box.left - box.width / 2,
+  dy:event.clientY - box.bottom,x:state.facilityX[id] ?? (id === 4 ? 28 : 72),lift:Math.max(0,tank.bottom - 24 - box.bottom)};
+ propLayer.setPointerCapture(event.pointerId);
+ event.preventDefault();
+});
+propLayer.addEventListener('pointermove', event => {
+ if (facilityDrag?.pointer !== event.pointerId) return;
+ const {prop,tank,dx,dy} = facilityDrag;
+ const margin = Math.min(49,prop.getBoundingClientRect().width / tank.width * 50);
+ facilityDrag.x = Math.max(margin,Math.min(100 - margin,100 * (event.clientX - tank.left - dx) / tank.width));
+ facilityDrag.lift = Math.max(0,Math.min(tank.height - prop.getBoundingClientRect().height - 24,tank.bottom - 24 - (event.clientY - dy)));
+ prop.style.setProperty('--prop-x',`${facilityDrag.x}%`);
+ prop.style.setProperty('--prop-y',`${-facilityDrag.lift}px`);
+});
+function releaseFacility(event) {
+ if (facilityDrag?.pointer !== event.pointerId) return;
+ const {id,lift,x} = facilityDrag;
+ facilityDrag = undefined;
+ state.facilityX[id] = x;
+ renderInventory();
+ save();
+ const prop = propLayer.querySelector(`[data-prop="${id}"]`);
+ if (!prop || reducedMotion.matches) {
+  prop?.style.setProperty('--prop-y','0px');
+  return;
+ }
+ const start = performance.now();
+ function sink(now) {
+  if (!prop.isConnected || facilityDrag?.id === id) return;
+  const remaining = Math.max(0,lift - sinkingDistance((now - start) / 1000));
+  prop.style.setProperty('--prop-y',`${-remaining}px`);
+  if (remaining) requestAnimationFrame(sink);
+ }
+ prop.style.setProperty('--prop-y',`${-lift}px`);
+ requestAnimationFrame(sink);
+}
+for (const event of ['pointerup','pointercancel','lostpointercapture']) propLayer.addEventListener(event,releaseFacility);
 
 function render() {
  renderInventory();
@@ -403,7 +470,7 @@ function render() {
   swimmers.innerHTML = active;
   swimmers.dataset.content = active;
  }
- const roster = species.map((_, i) => `<button data-fish="${i}" aria-pressed="${selected === i}">${escapeHtml(fishName(i))}${state.fish[i].away ? ' · 离家' : ''}</button>`).join('');
+ const roster = species.map((_, i) => `<button data-fish="${i}" aria-pressed="${selected === i}">${fishIcon(i)}${escapeHtml(fishName(i))}${state.fish[i].away ? ' · 离家' : ''}</button>`).join('');
  if (byId('roster').dataset.content !== roster) {
   byId('roster').innerHTML = roster;
   byId('roster').dataset.content = roster;
@@ -468,7 +535,7 @@ function render() {
  const minutes = Math.max(0,Math.ceil((state.boostUntil - Date.now()) / 60000));
  byId('boost').textContent = `使用生长剂（${state.boosts}）`;
  byId('water').textContent = [state.light < 0 ? '关灯' : `${lamp}灯`, state.plants > 75 ? '水草过密，耗氧增加' : '', minutes ? `生长加速剩 ${minutes} 分钟` : ''].filter(Boolean).join(' · ');
- byId('name').textContent = fishName(selected);
+ byId('name').innerHTML = fishIcon(selected) + escapeHtml(fishName(selected));
  byId('bio').textContent = `${profile.kind} · 喜欢${profile.toy} · 爱吃${foods[selected + 1].name} · 偏好 ${preferredTemp(selected).join('–')} °C${fish.away ? ` · 离家原因：${fish.reason}` : ''}`;
  byId('stats').innerHTML = [['饱食', fish.food], ['愉悦', fish.mood]].map(([label,value]) => `<label class="meter">${label}<span>${Math.ceil(value)}%</span><progress max="100" value="${value}"></progress></label>`).join('');
  byId('care').hidden = fish.away;
@@ -494,9 +561,10 @@ function eat(index, amount, food = state.foodChoice, count = 1) {
 function showResults(title, rows) {
  const items = byId('result-items');
  byId('result-title').textContent = title;
- items.replaceChildren(...rows.map(text => {
+ items.replaceChildren(...rows.map(row => {
   const item = document.createElement('li');
-  item.textContent = text;
+  if (typeof row === 'string') item.textContent = row;
+  else item.innerHTML = fishIcon(row.index) + escapeHtml(row.text);
   return item;
  }));
  byId('result-dialog').showModal();
@@ -536,9 +604,9 @@ const actions = {
    gains.set(index, state.fish[index].food - food);
   });
   showResults(`全缸投喂 · ${foods[state.foodChoice].name}`, state.fish.map((fish,index) => {
-   if (gains.has(index)) return `${fishName(index)}：1 份，饱食 +${Math.round(gains.get(index) * 10) / 10}`;
+   if (gains.has(index)) return {index,text:`${fishName(index)}：1 份，饱食 +${Math.round(gains.get(index) * 10) / 10}`};
    const reason = fish.away ? '已离家' : fish.food >= 100 ? '已吃饱' : '库存不足';
-   return `${fishName(index)}：0 份（${reason}）`;
+   return {index,text:`${fishName(index)}：0 份（${reason}）`};
   }));
   return `全缸投喂结束，共用掉 ${served.length} 份饲料。`;
  },
@@ -616,14 +684,14 @@ function play(indices, game) {
  for (const index of indices) {
   const fish = state.fish[index];
   if (fish.away) {
-   results.push(`${fishName(index)}：已离家，愉悦无变化`);
+   results.push({index,text:`${fishName(index)}：已离家，愉悦无变化`});
    continue;
   }
   const before = fish.mood;
   const gain = Math.min(100 - fish.mood, index === game ? 20 : 10);
   if (gain > 0) state.credits++;
   fish.mood += gain;
-  results.push(`${fishName(index)}：${Math.round(before)}% → ${Math.round(fish.mood)}%（+${Math.round(gain * 10) / 10} 个百分点${index === game ? '，最喜欢的游戏' : ''}）`);
+  results.push({index,text:`${fishName(index)}：${Math.round(before)}% → ${Math.round(fish.mood)}%（+${Math.round(gain * 10) / 10} 个百分点${index === game ? '，最喜欢的游戏' : ''}）`});
  }
  return results;
 }
@@ -652,7 +720,7 @@ function feedLimits() {
 }
 byId('open-feed').onclick = () => {
  feedingFish = selected;
- byId('feed-title').textContent = `给${fishName(feedingFish)}喂食`;
+ byId('feed-title').innerHTML = fishIcon(feedingFish) + escapeHtml(`给${fishName(feedingFish)}喂食`);
  byId('feed-food').innerHTML = foods.map(({name},i) => `<option value="${i}">${name}（${state.stock[i]} 份）</option>`).join('');
  byId('feed-food').value = state.foodChoice;
  byId('feed-quantity').value = 1;
@@ -673,14 +741,14 @@ byId('feed-form').addEventListener('submit', event => {
   return;
  }
  eat(feedingFish,35,food,count);
- byId('status').textContent = `${fishName(feedingFish)}吃了 ${count} 份${foods[food].name}，饱食 ${Math.round(fish.food)}%，愉悦 ${Math.round(fish.mood)}%。`;
+ byId('status').innerHTML = fishIcon(feedingFish) + escapeHtml(`${fishName(feedingFish)}吃了 ${count} 份${foods[food].name}，饱食 ${Math.round(fish.food)}%，愉悦 ${Math.round(fish.mood)}%。`);
  byId('feed-dialog').close();
  save();
  render();
 });
 byId('open-play').onclick = () => {
  advance();
- const choices = state.fish.map((fish,i) => fish.away ? '' : `<label><input type="checkbox" value="${i}"> ${escapeHtml(fishName(i))} · 喜欢${species[i].toy}</label>`).join('');
+ const choices = state.fish.map((fish,i) => fish.away ? '' : `<label class="tile"><input type="checkbox" value="${i}">${fishIcon(i)}<strong>${escapeHtml(fishName(i))}</strong><small>喜欢${species[i].toy}</small></label>`).join('');
  byId('play-fish').innerHTML = choices || '<p>目前没有鱼在家。</p>';
  byId('play-next').disabled = true;
  playStep(true);
@@ -751,7 +819,9 @@ document.addEventListener('click', event => {
   byId('fish-name').value = fishName(selected);
  } else if (button.dataset.action) {
   const status = button.closest('#shop-dialog') ? 'shop-status' : button.closest('#bag-dialog') ? 'bag-status' : 'status';
-  byId(status).textContent = actions[button.dataset.action](state.fish[selected]);
+  const message = actions[button.dataset.action](state.fish[selected]);
+  if (button.dataset.action === 'invite' && !state.fish[selected].away) byId(status).innerHTML = fishIcon(selected) + escapeHtml(message);
+  else byId(status).textContent = message;
  }
  save();
  render();
@@ -763,7 +833,7 @@ byId('rename').addEventListener('submit', event => {
  if (!name) return;
  state.fish[selected].name = name;
  byId('fish-name').value = name;
- byId('status').textContent = `已将鱼名保存为${name}。`;
+ byId('status').innerHTML = fishIcon(selected) + escapeHtml(`已将鱼名保存为${name}。`);
  save();
  render();
 });
