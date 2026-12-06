@@ -14,7 +14,8 @@ main{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:16px
 .tank{background:radial-gradient(ellipse at 45% 0%,var(--glow,#2a6384),transparent 68%),linear-gradient(var(--water,#173457),#081427)}
 select,input{font:inherit;color:inherit;background:#182c43;border:1px solid #48647e;border-radius:8px;padding:7px;max-width:100%}
 form,.shop{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}form input{width:135px}
-.sand{position:absolute;inset:auto -5% -30px;height:80px;border-radius:50%;background:#284355}
+.sand{position:absolute;inset:auto -5% -30px;height:80px;border-radius:50%;background:radial-gradient(circle,#c9ae79 1px,transparent 1.5px) 0 0/8px 7px,#e6d6a4;overflow:hidden}
+.sand-mark{position:absolute;top:12px;width:42px;height:15px;transform:translateX(-50%);border-radius:50%;background:#bc9c68;box-shadow:inset 0 3px 4px #806744,0 3px 2px #f5e7bf}
 .plants{position:absolute;inset:auto 0 10px;pointer-events:none}
 .plants i{width:24px;border-radius:80% 10% 80% 10%;background:var(--plant-color);transform:rotate(-15deg);opacity:.85}
 .fish{position:absolute;width:85px;padding:0;background:none;border:2px solid transparent;border-radius:100%;z-index:1}
@@ -38,7 +39,7 @@ dialog::backdrop{background:#050911b8}.dialog-head{display:flex;justify-content:
 .airline{position:absolute;inset:0 auto 40px 0;width:56px;height:calc(100% - 40px);pointer-events:none;z-index:2}
 .device .power{fill:#647488}.device[aria-pressed=true] .power{fill:#90ffe0}
 .tank-props{position:absolute;inset:0;pointer-events:none}
-.tank-props svg{position:relative;width:44px;height:44px;filter:drop-shadow(0 3px 4px #081427)}
+.tank-props svg{width:66px;height:66px;filter:drop-shadow(0 3px 4px #081427);pointer-events:auto;cursor:grab;touch-action:none}
 .tank-props svg{position:absolute;left:var(--prop-x);bottom:24px;transform:translate(-50%,var(--prop-y,0px))}
 .tank-props .facility{width:clamp(170px,29vw,215px);height:auto;opacity:.88;pointer-events:auto;cursor:grab;touch-action:none}
 .tank-props .facility:active{cursor:grabbing}
@@ -53,7 +54,12 @@ dialog .dialog-head button{position:absolute;right:0;top:0}dialog form,dialog .a
 .bubbles{position:absolute;left:12px;bottom:53px;pointer-events:none;z-index:115}
 .bubbles i{position:absolute;left:var(--x);bottom:0;width:var(--size);height:var(--size);border:1px solid #a5eaffbd;background:#8cd8ff24;border-radius:50%;animation:bubble var(--duration) var(--delay) infinite ease-out}
 .bubbles i::after{content:"";position:absolute;inset:-5px;border:1px dotted #c4f4ff;border-radius:50%;animation:burst var(--duration) var(--delay) infinite}
-@keyframes bubble{0%{opacity:0;transform:translate(0,0) scale(1)}12%{opacity:.8}80%{opacity:.7;transform:translate(var(--drift),-100px) scale(.55)}90%,100%{opacity:0;transform:translate(var(--drift),-110px) scale(1.2)}}
+@keyframes bubble{0%{opacity:0;transform:translate(0,0) scale(1)}12%{opacity:.8}80%{opacity:.7;transform:translate(var(--drift),-150px) scale(.55)}90%,100%{opacity:0;transform:translate(var(--drift),-165px) scale(1.2)}}
+.food-card{border:1px solid #48647e;border-radius:9px;background:#223750;aspect-ratio:1;padding:6px;cursor:pointer;display:grid;place-content:center;gap:4px}
+.food-card button{padding:3px 7px}.food-card .food-add{border:0;background:transparent}.food-add span{display:block;font-size:27px}
+.food-stepper{display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}
+#feed-form{display:block}#feed-total{margin:12px 0}.tank-food{position:relative}.tank-food summary{cursor:pointer}
+.tank-food[open] .tiles{position:absolute;z-index:130;min-width:290px;background:#162538;padding:8px;border-radius:10px}
 @keyframes burst{0%,78%,100%{opacity:0}83%{opacity:1}94%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.bubbles{display:none}}
 .bite{position:absolute;z-index:115;pointer-events:none;animation:bite 1.25s ease-out both}
@@ -70,9 +76,9 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
 <header><h1>星光鱼缸 <small>v1.0</small></h1><div><small id="save"></small> <button id="reset">重置</button></div></header>
 <main>
  <section class="panel" aria-label="鱼缸">
-  <div class="tank" id="tank"><div class="sand"></div><div id="swimmers"></div><div class="plants" id="plants" aria-hidden="true"></div><div id="tank-props" class="tank-props"></div>
+  <div class="tank" id="tank"><div class="sand" id="sand"></div><div id="swimmers"></div><div class="plants" id="plants" aria-hidden="true"></div><div id="tank-props" class="tank-props"></div>
    <svg class="airline" viewBox="0 0 56 300" preserveAspectRatio="none" aria-hidden="true"><path d="M12 -5v252q0 25 25 25h11v28" fill="none" stroke="#bdeeff" stroke-opacity=".33" stroke-width="5"/><path d="M12 -5v252q0 25 25 25h11v28" fill="none" stroke="#587e92" stroke-opacity=".35" stroke-width="2"/></svg>
-   <button class="device" data-action="oxygen" id="oxygen"><svg viewBox="0 0 56 48" aria-hidden="true"><path d="M6 22V12q0-6 6-6h33v24" fill="none" stroke="#86bfd9" stroke-width="3"/><rect x="5" y="24" width="46" height="19" rx="7" fill="#527e96" stroke="#a6d5e6"/><path d="M15 31h16m-16 5h16" stroke="#c7e8f1" stroke-width="2"/><circle class="power" cx="42" cy="34" r="3"/><g fill="none" stroke="#a4e9ff"><circle cx="24" cy="15" r="4"/><circle cx="34" cy="20" r="2.5"/><circle cx="30" cy="7" r="2"/></g></svg></button>
+   <button class="device" data-action="oxygen" id="oxygen" title="增氧泵"><svg viewBox="0 0 56 48" aria-hidden="true"><path d="M6 22V12q0-6 6-6h33v24" fill="none" stroke="#86bfd9" stroke-width="3"/><rect x="5" y="24" width="46" height="19" rx="7" fill="#527e96" stroke="#a6d5e6"/><path d="M15 31h16m-16 5h16" stroke="#c7e8f1" stroke-width="2"/><circle class="power" cx="42" cy="34" r="3"/><g fill="none" stroke="#a4e9ff"><circle cx="24" cy="15" r="4"/><circle cx="34" cy="20" r="2.5"/><circle cx="30" cy="7" r="2"/></g></svg></button>
    <button class="device heater" data-action="heater" id="heater" title="密封潜水加热棒"><svg viewBox="0 0 56 48" aria-hidden="true"><path d="M29 10V4h16" fill="none" stroke="#86a4ba" stroke-width="3"/><circle cx="14" cy="17" r="6" fill="#738aa3" opacity=".6"/><circle cx="14" cy="35" r="6" fill="#738aa3" opacity=".6"/><rect x="18" y="8" width="20" height="37" rx="8" fill="#476179" fill-opacity=".6" stroke="#b5e1e9" stroke-width="2"/><path d="M19 14h18M19 39h18" stroke="#344658" stroke-width="3"/><path d="m27 20 5 4-7 4 7 4-7 4" fill="none" stroke="#ff986d" stroke-width="2"/><circle class="power" cx="28" cy="16" r="2.5"/></svg></button>
    <div class="bubbles" id="bubbles" aria-hidden="true" hidden></div>
   </div>
@@ -88,7 +94,7 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
    <button id="open-bag">背包</button>
    <button id="open-play">一起玩</button>
    <div class="swatches" id="light" role="group" aria-label="灯光"></div>
-   <label>饲料 <select id="food"></select></label>
+   <details class="tank-food" id="tank-food"><summary id="food-current"></summary><div class="tiles" id="food"></div></details>
   </div>
   <p class="info muted" id="water"></p>
   <p id="status" role="status">选一条鱼，看看它喜欢什么。</p>
@@ -122,8 +128,8 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
 <dialog id="feed-dialog" aria-labelledby="feed-title">
  <div class="dialog-head"><h2 id="feed-title"></h2><button data-close>关闭</button></div>
  <form id="feed-form">
-  <label>饲料 <select id="feed-food" required></select></label>
-  <label>份数 <input id="feed-quantity" type="number" min="1" step="1" value="1" required></label>
+  <div id="feed-food" class="tiles"></div>
+  <p id="feed-total" aria-live="polite">共 0 份</p>
   <button id="feed-confirm">确认喂食</button>
  </form>
  <p id="feed-status" class="info" role="status"></p>
@@ -172,7 +178,7 @@ const layerAt = depth => 1 + Math.round(clamp(depth * 100));
 const propDepth = [0.64,0.68,0,0.73,0.62,0.7];
 const propShapes = [
  '<path d="M14 34 34 14m-3-3 6 6" stroke="#f5d47e" stroke-width="6" stroke-linecap="round"/><path d="m35 7 2-4m5 8 4-2" stroke="#fff0b4" stroke-width="2"/>',
- '<circle cx="24" cy="27" r="13" fill="#569db0" stroke="#abf5ed" stroke-width="2"/><circle cx="20" cy="23" r="4" fill="#d8fffc"/><circle cx="36" cy="10" r="4" fill="none" stroke="#abf5ed"/>',
+ '<defs><radialGradient id="bubble-ball-fill" cx="34%" cy="28%"><stop stop-color="#e3ffff"/><stop offset=".52" stop-color="#78d5ee" stop-opacity=".7"/><stop offset="1" stop-color="#346da7" stop-opacity=".92"/></radialGradient></defs><circle cx="24" cy="24" r="19" fill="url(#bubble-ball-fill)" stroke="#c2f8ff" stroke-width="1.4"/><path d="M11 21a14 14 0 0 1 13-11" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".8"/><path d="M25 40a16 16 0 0 0 14-9" fill="none" stroke="#a3aaff" stroke-width="2"/>',
  '',
  '<circle cx="24" cy="27" r="14" fill="#a9a6da" stroke="#e7ddff" stroke-width="2"/><path d="m13 24 22 7M16 17l19 6m-14-9-6 24m14-24-6 26m13-20-5 18" fill="none" stroke="#635d98"/>',
  '<path d="M7 23 24 10l17 13v18H37V31a13 9 0 0 0-26 0v10H7Z" fill="#8b7967" stroke="#d6bc98" stroke-width="1.4"/><rect data-door x="11" y="25" width="26" height="16" fill="none"/>',
@@ -320,7 +326,7 @@ function knockGlass(event) {
  } catch { /* The ripple still works if audio is unavailable. */ }
 }
 byId('tank').addEventListener('pointerdown', event => {
- if (event.button === 0 && !event.target.closest('.device,.facility')) knockGlass(event);
+ if (event.button === 0 && !event.target.closest('.device,[data-prop]')) knockGlass(event);
 });
 function swim(now) {
  const reacting = knock && now - knock.start < 2000;
@@ -335,11 +341,21 @@ function swim(now) {
    const oxygenSpeed = state.dissolved > 7.5 ? 1.25 : 1;
    const previous = positions.get(index);
    const elapsed = previous ? Math.max(0,Math.min(50,now - previous.time)) : 0;
-   const angle = (previous?.angle ?? now / period + index * 2.4) + elapsed * oxygenSpeed / period;
+   const wander = previous?.wander ?? {x:0,y:0,targetX:0,targetY:0,next:0,slow:1};
+   if (now >= wander.next) {
+    wander.targetX = (Math.random() - 0.5) * 0.26;
+    wander.targetY = (Math.random() - 0.5) * 0.32;
+    wander.slow = Math.random() < 0.24 ? 0.36 : 0.82 + Math.random() * 0.18;
+    wander.next = now + 900 + Math.random() * 2400;
+   }
+   const drift = 1 - Math.exp(-elapsed / 850);
+   wander.x += (wander.targetX - wander.x) * drift;
+   wander.y += (wander.targetY - wander.y) * drift;
+   const angle = (previous?.angle ?? now / period + index * 2.4) + elapsed * oxygenSpeed * wander.slow / period;
    const width = tank.clientWidth - button.offsetWidth;
    const height = tank.clientHeight - button.offsetHeight;
-   let x = (0.5 + 0.47 * Math.sin(angle)) * width;
-   let y = (0.43 + 0.13 * Math.sin(angle * 1.7 + index) + (index - 2) * 0.09) * height;
+   let x = Math.max(0,Math.min(width,(0.5 + 0.42 * Math.sin(angle) + wander.x) * width));
+   let y = Math.max(0,Math.min(height,(0.48 + 0.16 * Math.sin(angle * 1.7 + index) + (index - 2) * 0.11 + wander.y) * height));
    const origin = previous ?? {x,y};
    const scared = reacting && knock.scared === index;
    const visitClock = now + index * 4600;
@@ -371,15 +387,16 @@ function swim(now) {
    const fraction = Math.min(1 - Math.exp(-elapsed / 100), maxStep / (Math.hypot(dx,dy) || 1));
    x = origin.x + dx * fraction;
    y = origin.y + dy * fraction;
-   const targetDepth = doorwayDepth ?? (y + button.offsetHeight / 2) / tank.clientHeight + 0.22 * Math.sin(angle * 0.73 + index);
+   const targetDepth = doorwayDepth ?? (y + button.offsetHeight / 2) / tank.clientHeight + 0.31 * Math.sin(angle * 0.73 + index);
    const depth = origin.depth === undefined ? targetDepth : origin.depth + (targetDepth - origin.depth) * (1 - Math.exp(-elapsed / 160));
    const direction = Math.abs(x - origin.x) < 0.02 ? origin.direction ?? 1 : Math.sign(x - origin.x);
-   positions.set(index, {x,y,direction,time:now,angle,depth});
+   positions.set(index, {x,y,direction,time:now,angle,depth,wander});
    button.style.left = `${x}px`;
    button.style.top = `${y}px`;
    button.style.zIndex = layerAt(depth);
    button.firstElementChild.style.transform = `scaleX(${direction})`;
   }
+  moveToys(now,tank);
  }
  requestAnimationFrame(swim);
 }
@@ -411,19 +428,72 @@ function renderInventory() {
 
 const propLayer = byId('tank-props');
 let facilityDrag;
+const toyMotion = new Map();
+function markSand(x) {
+ const sand = byId('sand');
+ const mark = document.createElement('i');
+ mark.className = 'sand-mark';
+ mark.style.left = `${(x + 5) / 1.1}%`;
+ sand.append(mark);
+ if (sand.children.length > 18) sand.firstElementChild.remove();
+}
+
+function moveToys(now,tank) {
+ const width = tank.clientWidth;
+ const height = tank.clientHeight;
+ for (const prop of propLayer.querySelectorAll('[data-prop]:not(.facility)')) {
+  const index = Number(prop.dataset.prop);
+  if (facilityDrag?.id === index) continue;
+  const floating = index === 1;
+  const centerHeight = 57;
+  const liftLimit = Math.max(0,height - 90);
+  const rest = floating ? Math.min(liftLimit,height * 0.47 + 9 * Math.sin(now / 820)) : 0;
+  const motion = toyMotion.get(index) ?? {x:(state.facilityX[index] ?? [0,46,0,57][index]) * width / 100,lift:rest,next:now};
+  if (now >= motion.next) {
+   const nearby = [...positions].filter(([fish,point]) => !state.fish[fish].away && fish !== motion.holder &&
+    Math.hypot(point.x + 43 - motion.x,point.y + 25 - (height - centerHeight - motion.lift)) < 74 &&
+    ![...toyMotion.values()].some(other => other.holder === fish));
+   if (nearby.length && Math.random() < 0.65) {
+    motion.holder = nearby[Math.floor(Math.random() * nearby.length)][0];
+    motion.release = now + 1500 + Math.random() * 2600;
+   }
+   motion.next = now + 300 + Math.random() * 450;
+  }
+  if (state.fish[motion.holder]?.away || now >= motion.release) motion.holder = undefined;
+  const carrier = positions.get(motion.holder);
+  if (carrier) {
+   const x = Math.max(33,Math.min(width - 33,carrier.x + 43 + carrier.direction * 27));
+   const lift = Math.max(0,Math.min(liftLimit,height - centerHeight - carrier.y - 29));
+   motion.x += (x - motion.x) * 0.13;
+   motion.lift += (lift - motion.lift) * 0.13;
+   prop.style.zIndex = layerAt(carrier.depth);
+  } else {
+   const before = motion.lift;
+   motion.lift += (rest - motion.lift) * 0.034;
+   if (!floating && motion.lift < 1) {
+    motion.lift = 0;
+    if (before >= 1) markSand(motion.x / width * 100);
+   }
+   prop.style.zIndex = layerAt(propDepth[index]);
+  }
+  toyMotion.set(index,motion);
+  prop.style.setProperty('--prop-x',`${motion.x / width * 100}%`);
+  prop.style.setProperty('--prop-y',`${-motion.lift}px`);
+ }
+}
 function sinkingDistance(seconds) {
  const drag = 3.8;
  const terminal = 135;
  return terminal * (seconds - (1 - Math.exp(-drag * seconds)) / drag);
 }
 propLayer.addEventListener('pointerdown', event => {
- const prop = event.target.closest('.facility');
+ const prop = event.target.closest('[data-prop]');
  if (!prop || event.button !== 0 || facilityDrag) return;
  const tank = byId('tank').getBoundingClientRect();
  const box = prop.getBoundingClientRect();
  const id = Number(prop.dataset.prop);
  facilityDrag = {id,prop,pointer:event.pointerId,tank,dx:event.clientX - box.left - box.width / 2,
-  dy:event.clientY - box.bottom,x:state.facilityX[id] ?? (id === 4 ? 28 : 72),lift:Math.max(0,tank.bottom - 24 - box.bottom)};
+  dy:event.clientY - box.bottom,x:(box.left + box.width / 2 - tank.left) / tank.width * 100,lift:Math.max(0,tank.bottom - 24 - box.bottom)};
  propLayer.setPointerCapture(event.pointerId);
  event.preventDefault();
 });
@@ -444,6 +514,10 @@ function releaseFacility(event) {
  renderInventory();
  save();
  const prop = propLayer.querySelector(`[data-prop="${id}"]`);
+ if (id < 4 && !reducedMotion.matches) {
+  toyMotion.set(id,{x:x * byId('tank').clientWidth / 100,lift,next:performance.now() + 400});
+  return;
+ }
  if (!prop || reducedMotion.matches) {
   prop?.style.setProperty('--prop-y','0px');
   return;
@@ -454,6 +528,7 @@ function releaseFacility(event) {
   const remaining = Math.max(0,lift - sinkingDistance((now - start) / 1000));
   prop.style.setProperty('--prop-y',`${-remaining}px`);
   if (remaining) requestAnimationFrame(sink);
+  else if (lift > 5) markSand(x);
  }
  prop.style.setProperty('--prop-y',`${-lift}px`);
  requestAnimationFrame(sink);
@@ -480,12 +555,12 @@ function render() {
  byId('tank').style.setProperty('--water', water);
  for (const button of byId('light').children) button.setAttribute('aria-pressed', Number(button.dataset.light) === state.light);
  byId('credits').textContent = `余额 ${state.credits} 星币 · 互动提升愉悦时获得 1 星币`;
- const options = foods.map(({name}, i) => `<option value="${i}">${name}（${state.stock[i]}）</option>`).join('');
+ const options = foods.map(({name}, i) => `<button class="tile" data-bag-food="${i}" aria-pressed="${i === state.foodChoice}"><span aria-hidden="true">${foodIcons[i]}</span>${name}<small>${state.stock[i]} 份</small></button>`).join('');
  if (byId('food').dataset.content !== options) {
   byId('food').innerHTML = options;
   byId('food').dataset.content = options;
  }
- byId('food').value = state.foodChoice;
+ byId('food-current').textContent = `${foodIcons[state.foodChoice]} ${foods[state.foodChoice].name}`;
  const stemsPerSlot = new Map();
  byId('plants').innerHTML = state.stems.map(({color,position,size}) => {
   const band = Math.round(position / 5);
@@ -493,7 +568,7 @@ function render() {
   stemsPerSlot.set(band,layer + 1);
   const offset = layer ? Math.ceil(layer / 2) * 8 * (layer % 2 ? 1 : -1) : 0;
   const height = 17 + size * 1.35;
-  const depth = 0.58 + 0.19 * (0.5 + 0.5 * Math.sin(position));
+  const depth = 0.76 + 0.05 * (0.5 + 0.5 * Math.sin(position));
   return `<i style="--plant-color:${seeds[color].color};left:calc(${position}% + ${offset}px);height:${height}px;z-index:${layerAt(depth)}"></i>`;
  }).join('');
  const seedOptions = seeds.map(({name}, i) => `<option value="${i}">${name}（${state.seedStock[i]}）</option>`).join('');
@@ -533,7 +608,8 @@ function render() {
   button.lastElementChild.textContent = button.disabled ? `4 级 · ${rate(level)}` : `${rate(level)} → ${rate(level + 1)} · ${level * 4} 星币`;
  }
  const minutes = Math.max(0,Math.ceil((state.boostUntil - Date.now()) / 60000));
- byId('boost').textContent = `使用生长剂（${state.boosts}）`;
+ byId('boost').textContent = minutes ? `生长剂生效中（${state.boosts}）` : `使用生长剂（${state.boosts}）`;
+ byId('boost').disabled = minutes > 0;
  byId('water').textContent = [state.light < 0 ? '关灯' : `${lamp}灯`, state.plants > 75 ? '水草过密，耗氧增加' : '', minutes ? `生长加速剩 ${minutes} 分钟` : ''].filter(Boolean).join(' · ');
  byId('name').innerHTML = fishIcon(selected) + escapeHtml(fishName(selected));
  byId('bio').textContent = `${profile.kind} · 喜欢${profile.toy} · 爱吃${foods[selected + 1].name} · 偏好 ${preferredTemp(selected).join('–')} °C${fish.away ? ` · 离家原因：${fish.reason}` : ''}`;
@@ -714,37 +790,49 @@ byId('open-bag').onclick = () => {
  byId('bag-dialog').showModal();
 };
 let feedingFish = 0;
+const portions = foods.map(() => 0);
 function feedLimits() {
- const food = Number(byId('feed-food').value);
- const stock = state.stock[food];
- byId('feed-quantity').max = stock || 1;
- byId('feed-confirm').disabled = !stock || state.fish[feedingFish].away || state.fish[feedingFish].food >= 100;
- byId('feed-status').textContent = state.fish[feedingFish].food >= 100 ? '这条鱼已经吃饱了。' : stock ? `库存 ${stock} 份 · 每份增加 35 点饱食，最高 100。` : '这种饲料没有库存。';
+ const total = portions.reduce((sum,count) => sum + count,0);
+ byId('feed-total').textContent = `共 ${total} 份`;
+ byId('feed-confirm').disabled = !total || state.fish[feedingFish].away || state.fish[feedingFish].food >= 100;
+ byId('feed-status').textContent = state.fish[feedingFish].food >= 100 ? '这条鱼已经吃饱了。' : '每份增加 35 点饱食，最高 100。';
 }
 byId('open-feed').onclick = () => {
  feedingFish = selected;
  byId('feed-title').innerHTML = fishIcon(feedingFish) + escapeHtml(`给${fishName(feedingFish)}喂食`);
- byId('feed-food').innerHTML = foods.map(({name},i) => `<option value="${i}">${name}（${state.stock[i]} 份）</option>`).join('');
- byId('feed-food').value = state.foodChoice;
- byId('feed-quantity').value = 1;
+ portions.fill(0);
+ byId('feed-food').innerHTML = foods.map(({name},i) => `<div class="food-card" data-portion="${i}"><button class="food-add" type="button"><span aria-hidden="true">${foodIcons[i]}</span>${name}</button><div class="food-stepper"><button type="button" data-minus aria-label="减少一份${name}">‹</button><output>0 份</output><button type="button" aria-label="增加一份${name}">›</button></div><small>库存 ${state.stock[i]} 份</small></div>`).join('');
  feedLimits();
  byId('feed-dialog').showModal();
 };
-byId('feed-food').onchange = () => { byId('feed-quantity').value = 1; feedLimits(); };
+byId('feed-food').onclick = event => {
+ const card = event.target.closest('[data-portion]');
+ if (!card) return;
+ const index = Number(card.dataset.portion);
+ const decrease = Boolean(event.target.closest('[data-minus]'));
+ if (!decrease && portions[index] >= state.stock[index]) {
+  card.getAnimations().forEach(animation => animation.cancel());
+  if (!reducedMotion.matches) card.animate([{transform:'translateX(-4px)'},{transform:'translateX(4px)'},{transform:'none'}],{duration:200,iterations:2});
+  byId('feed-status').textContent = `${foods[index].name}已选到库存上限。`;
+  return;
+ }
+ portions[index] = Math.max(0,portions[index] + (decrease ? -1 : 1));
+ card.querySelector('output').textContent = `${portions[index]} 份`;
+ feedLimits();
+};
 byId('feed-form').addEventListener('submit', event => {
  event.preventDefault();
  advance();
- const food = Number(byId('feed-food').value);
- const count = Number(byId('feed-quantity').value);
+ const count = portions.reduce((sum,quantity) => sum + quantity,0);
  const fish = state.fish[feedingFish];
- if (!Number.isInteger(count) || count < 1 || count > state.stock[food] || fish.away || fish.food >= 100) {
+ if (count < 1 || portions.some((quantity,i) => quantity > state.stock[i]) || fish.away || fish.food >= 100) {
   byId('feed-status').textContent = '目前无法按这个份数喂食，请检查库存和鱼的状态。';
   save();
   render();
   return;
  }
- eat(feedingFish,35,food,count);
- byId('status').innerHTML = fishIcon(feedingFish) + escapeHtml(`${fishName(feedingFish)}吃了 ${count} 份${foods[food].name}，饱食 ${Math.round(fish.food)}%，愉悦 ${Math.round(fish.mood)}%。`);
+ portions.forEach((quantity,i) => { if (quantity) eat(feedingFish,35,i,quantity); });
+ byId('status').innerHTML = fishIcon(feedingFish) + escapeHtml(`${fishName(feedingFish)}吃了 ${count} 份饲料，饱食 ${Math.round(fish.food)}%，愉悦 ${Math.round(fish.mood)}%。`);
  byId('feed-dialog').close();
  save();
  render();
@@ -767,6 +855,8 @@ byId('confirm-reset').onclick = () => {
  selected = 0;
  knock = undefined;
  positions.clear();
+ toyMotion.clear();
+ byId('sand').replaceChildren();
  byId('fish-name').value = fishName(selected);
  byId('status').textContent = '鱼缸已重置。';
  byId('reset-dialog').close();
@@ -775,6 +865,7 @@ byId('confirm-reset').onclick = () => {
 };
 
 document.addEventListener('click', event => {
+ if (event.target.closest('#feed-food')) return;
  const button = event.target.closest('button');
  if (!button) return;
  advance();
@@ -810,7 +901,8 @@ document.addEventListener('click', event => {
   state.light = Number(button.dataset.light);
  } else if (button.dataset.bagFood !== undefined) {
   state.foodChoice = Number(button.dataset.bagFood);
-  byId('bag-status').textContent = `已选中${foods[state.foodChoice].name}，可回鱼缸投喂。`;
+  if (button.closest('#food')) byId('tank-food').open = false;
+  else byId('bag-status').textContent = `已选中${foods[state.foodChoice].name}，可回鱼缸投喂。`;
  } else if (button.dataset.bagSeed !== undefined) {
   byId('seed').value = button.dataset.bagSeed;
   byId('bag-status').textContent = `已选中${seeds[Number(button.dataset.bagSeed)].name}，可回鱼缸种植。`;
@@ -829,7 +921,6 @@ document.addEventListener('click', event => {
  save();
  render();
 });
-byId('food').addEventListener('change', event => { state.foodChoice = Number(event.target.value); save(); });
 byId('rename').addEventListener('submit', event => {
  event.preventDefault();
  const name = byId('fish-name').value.trim();
