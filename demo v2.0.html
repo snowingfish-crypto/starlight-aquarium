@@ -98,7 +98,11 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
 .game-object,.game-fish,.game-door,.game-grass{position:absolute;transform:translate(-50%,-50%);pointer-events:none}
 .game-object{font-size:29px;text-shadow:0 0 12px #d5ffff}
 .game-fish{width:clamp(33px,9vw,61px)}.game-fish svg{width:100%}
-.game-door{width:23%;height:54%;border:9px solid #ad8b69;border-bottom:0;border-radius:48% 48% 0 0;background:#151e3e40}
+.relay-house{position:absolute;inset:23% 22% 16%;background:#8b7967;clip-path:polygon(50% 0,100% 31%,100% 100%,0 100%,0 31%)}
+.relay-window{position:absolute;width:12%;height:22%;transform:translate(-50%,-50%);border:3px solid #d5ba95;border-radius:12px;background:#14283c}
+.relay-clue{z-index:1}.relay-parcel{color:#ffe290}
+#relay-controls button{min-width:110px}
+#relay-controls button[aria-disabled=true]{opacity:.55}
 .game-grass{inset:20% 0 0;transform:none;background:repeating-linear-gradient(76deg,#143c36 0 9px,#267452 10px 15px,transparent 17px 24px);opacity:.83}
 #game-hud{margin-top:10px;font-variant-numeric:tabular-nums}
 </style>
@@ -183,6 +187,7 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
  <div class="dialog-head"><h2 id="game-title"></h2><button id="quit-game">退出</button></div>
  <p id="game-help"></p>
  <div id="game-field" class="game-field" tabindex="0" aria-label="小游戏区域，可用鼠标或方向键和空格操作"></div>
+ <div class="actions" id="relay-controls" hidden><button id="relay-left">接左出口</button><button id="relay-right">接右出口</button></div>
  <p id="game-hud" role="status"></p>
 </dialog>
 <dialog id="reset-dialog" aria-labelledby="reset-title">
@@ -200,7 +205,7 @@ const species = [
  {name:'桃泡', kind:'珊瑚鲤', toy:'泡泡球', color:'#ffa5a8', x:58, y:31},
  {name:'苔米', kind:'苔纹鲶', toy:'藏进水草', color:'#b5e493', x:35, y:64},
  {name:'紫尾', kind:'暮光斗鱼', toy:'镜面球', color:'#cfadff', x:72, y:59},
- {name:'月芽', kind:'银月鱼', toy:'穿过小屋', color:'#f6dc94', x:9, y:47}
+ {name:'月芽', kind:'银月鱼', toy:'小屋接力', color:'#f6dc94', x:9, y:47}
 ];
 const key = 'starlight-aquarium-release-2.0';
 const lights = [
@@ -1058,7 +1063,7 @@ const gameRules = [
  ['按住球往场内拨，再松手。鱼会把球顶回来，接住三次。',35],
  ['移动鼠标旋转镜面球，让反光在每个目标上停一小会儿。',35],
  ['观察摇动的水草和偶尔露出的鱼尾，点出每一条鱼。',45],
- ['按住在左边引鱼，再缓缓移动到右边，让每条鱼穿过门洞。',50]
+ ['看鱼从哪边探头，选择同侧出口接物件。猜错可以再试。',Infinity]
 ];
 const gates = [{x:24,y:35},{x:51,y:65},{x:77,y:34}];
 let session;
@@ -1070,9 +1075,11 @@ function startGame(indices,activity) {
  const kind = [0,1,3,2,4][activity];
  session = {
   kind, activity, time:0, progress:0, dwell:0, cursor:{x:16,y:64}, held:false,
-  actors:indices.map((index,i) => ({index,x:12 + i * 7,y:38 + i * 8,done:false,entered:false})),
+  actors:indices.map((index,i) => ({index,x:12 + i * 7,y:38 + i * 8,done:false})),
   ball:{x:14,y:60,phase:'ready',vx:0,vy:0}
  };
+ if (kind === 4) session.relay = {side:Math.random() < .5 ? -1 : 1,phase:'waiting',until:.75};
+ byId('relay-controls').hidden = kind !== 4;
  byId('game-title').textContent = species[activity].toy;
  byId('game-help').textContent = gameRules[kind][0];
  drawGame(session);
@@ -1110,6 +1117,20 @@ function moveActor(actor,target,speed,dt) {
 function stepGame(game,dt) {
  game.time += dt;
  const {kind,actors,cursor,ball} = game;
+ if (kind === 4) {
+  const relay = game.relay;
+  if (game.time < relay.until) return;
+  if (relay.phase === 'caught') {
+   game.progress++;
+   if (game.progress >= gameGoal(game)) return;
+   relay.side = -relay.side;
+  }
+  if (relay.phase !== 'clue') {
+   relay.phase = 'clue';
+   relay.until = Infinity;
+  }
+  return;
+ }
  if (kind === 2) {
   const light = reflected(cursor);
   game.dwell = distance(light,gates[game.progress] ?? light) < 8 ? game.dwell + dt : 0;
@@ -1125,14 +1146,6 @@ function stepGame(game,dt) {
   if (kind === 1 && ball.phase === 'out') target = ball;
   else if (kind === 2) target = reflected(cursor);
   else if (game.held) target = point(cursor.x - i * 3,cursor.y + (i % 3 - 1) * 4);
-  if (kind === 4) {
-   if (!game.held) target = {x:17 + i * 4,y:61 + i * 3};
-   else if (actor.done) target = {x:79 + i * 3,y:61 + i * 3};
-   else if (!actor.entered) target = {x:Math.min(41,cursor.x),y:65 + i * 3};
-   else target = {x:cursor.x,y:65 + i * 3};
-   if (actor.x >= 39 && cursor.x < 49 && game.held) actor.entered = true;
-   if (actor.entered && actor.x >= 64 && !actor.done) { actor.done = true; game.progress++; }
-  }
   moveActor(actor,target,kind === 1 ? 25 : 31 - i * 2,dt);
  }
  if (kind === 0 && game.held && gates[game.progress] && actors.some(actor => distance(actor,gates[game.progress]) < 8)) game.progress++;
@@ -1152,7 +1165,28 @@ function drawGame(game) {
  const sprite = (cls,x,y,content) => `<div class="${cls}" style="left:${x}%;top:${y}%">${content}</div>`;
  const {kind,actors,cursor,ball} = game;
  const pieces = [];
- if (kind === 4) pieces.push(sprite('game-door',51,60,''));
+ if (kind === 4) {
+  const {relay} = game;
+  const x = 50 + relay.side * 14;
+  pieces.push('<div class="relay-house"></div><div class="relay-window" style="left:36%;top:54%"></div><div class="relay-window" style="left:64%;top:54%"></div>');
+  if (relay.phase === 'clue') {
+   const fish = actors[game.progress];
+   const peek = Math.sin(game.time * 4) * 2;
+   pieces.push(sprite('game-fish relay-clue',x + peek,55,`<span style="display:block;transform:scaleX(${relay.side})">${fishIcon(fish.index)}</span>`));
+  }
+  if (relay.phase === 'caught') {
+   const travel = Math.max(0,1 - (relay.until - game.time) / .75);
+   pieces.push(sprite('game-object relay-parcel',x + relay.side * travel * 20,59 + travel * 20,'◆'));
+  }
+  gameField.innerHTML = pieces.join('');
+  const ready = relay.phase === 'clue';
+  byId('relay-left').setAttribute('aria-disabled',String(!ready));
+  byId('relay-right').setAttribute('aria-disabled',String(!ready));
+  const clue = {waiting:'鱼游进了小屋',clue:'看窗里鱼探头的方向',missed:'猜错了，等它再探一次头',caught:'接到了！'}[relay.phase];
+  const hud = `${game.progress} / ${gameGoal(game)} · ${clue}`;
+  if (byId('game-hud').textContent !== hud) byId('game-hud').textContent = hud;
+  return;
+ }
  if (kind === 0 || kind === 2) gates.forEach((gate,i) => pieces.push(sprite('game-object',gate.x,gate.y,i < game.progress ? '✓' : i === game.progress ? '◉' : '○')));
  actors.forEach((actor,i) => {
   const glimpse = Math.sin(game.time * 2.4 + i * 1.7) > .57 || game.time > 22;
@@ -1187,6 +1221,15 @@ function gamePress(game) {
  }
 }
 
+function chooseRelayExit(game,side) {
+ if (game?.kind !== 4 || game.relay.phase !== 'clue') return;
+ game.relay.phase = game.relay.side === side ? 'caught' : 'missed';
+ game.relay.until = game.time + .75;
+ drawGame(game);
+}
+byId('relay-left').onclick = () => chooseRelayExit(session,-1);
+byId('relay-right').onclick = () => chooseRelayExit(session,1);
+
 function gameRelease(game) {
  game.held = false;
  if (game.kind !== 1 || game.ball.phase !== 'held') return;
@@ -1198,7 +1241,7 @@ function aimGame(event) {
  session.cursor = point((event.clientX - rect.left) / rect.width * 100,(event.clientY - rect.top) / rect.height * 100);
 }
 gameField.addEventListener('pointerdown',event => {
- if (!session || event.button !== 0) return;
+ if (!session || session.kind === 4 || event.button !== 0) return;
  aimGame(event); gamePress(session); gameField.setPointerCapture(event.pointerId);
 });
 gameField.addEventListener('pointermove',event => { if (session) aimGame(event); });
@@ -1206,6 +1249,13 @@ gameField.addEventListener('pointerup',() => { if (session) gameRelease(session)
 gameField.addEventListener('pointercancel',() => { if (session) gameRelease(session); });
 gameField.addEventListener('keydown',event => {
  if (!session) return;
+ if (session.kind === 4) {
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+   event.preventDefault();
+   chooseRelayExit(session,event.key === 'ArrowLeft' ? -1 : 1);
+  }
+  return;
+ }
  const move = {ArrowLeft:[-4,0],ArrowRight:[4,0],ArrowUp:[0,-4],ArrowDown:[0,4]}[event.key];
  if (move) {
   event.preventDefault();
