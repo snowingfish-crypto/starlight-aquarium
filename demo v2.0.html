@@ -510,7 +510,7 @@ let facilityDrag;
 const toyMotion = new Map();
 function bubbleBallTarget(now,tank) {
  const ball = toyMotion.get(1);
- if (!ball || ball.holder !== undefined || facilityDrag?.id === 1 || now + 3000 < ball.next) return null;
+ if (!ball || ball.flight || ball.holder !== undefined || facilityDrag?.id === 1 || now + 3000 < ball.next) return null;
  const x = ball.x;
  const y = tank.clientHeight - 57 - ball.lift;
  const available = index => !state.fish[index]?.away &&
@@ -554,21 +554,54 @@ function moveToys(now,tank) {
   const motion = toyMotion.get(index) ?? {x:(state.facilityX[index] ?? [0,46,0,57][index]) * width / 100,lift:rest,next:now + 5000};
   const elapsed = Math.max(0,Math.min(50,now - (motion.time ?? now)));
   motion.time = now;
-  if (motion.holder !== undefined && (state.fish[motion.holder]?.away || now >= motion.release)) {
+  const gathering = knock && now - knock.start < 2000;
+  const isFree = fish => !state.fish[fish].away && ![...toyMotion.values()].some(other => other.holder === fish);
+  if (motion.flight) {
+   const pass = motion.flight;
+   const t = Math.min(1,(now - pass.start) / 620);
+   motion.x = pass.x + (pass.targetX - pass.x) * t;
+   motion.lift = Math.max(0,Math.min(liftLimit,pass.lift + (pass.targetLift - pass.lift) * t + 28 * Math.sin(Math.PI * t)));
+   if (t === 1) {
+    const receiver = positions.get(pass.fish);
+    if (receiver && isFree(pass.fish) && Math.hypot(receiver.x + 43 - motion.x,receiver.y + 43 - (height - centerHeight - motion.lift)) < 65) {
+     motion.holder = pass.fish;
+     motion.release = now + 3000;
+     motion.received = true;
+    }
+    motion.flight = undefined;
+    motion.next = now + 5000;
+   }
+  } else if (motion.holder !== undefined && (state.fish[motion.holder]?.away || now >= motion.release)) {
+   const giver = motion.holder;
    motion.holder = undefined;
    motion.next = now + 7000 + Math.random() * 5000;
+   if (!motion.received && !state.fish[giver]?.away && Math.random() < (gathering ? .65 : .4)) {
+    const receiver = [...positions].filter(([fish,p]) => fish !== giver && isFree(fish) &&
+     Math.hypot(p.x + 43 - motion.x,p.y + 43 - (height - centerHeight - motion.lift)) < 155)
+     .sort((a,b) => Math.abs(a[1].x + 43 - motion.x) - Math.abs(b[1].x + 43 - motion.x))[0];
+    if (receiver) {
+     const [fish,p] = receiver;
+     motion.flight = {fish,start:now,x:motion.x,lift:motion.lift,
+      targetX:Math.max(33,Math.min(width - 33,p.x + 43 + (p.direction ?? 1) * 16)),
+      targetLift:Math.max(0,Math.min(liftLimit,height - centerHeight - p.y - 43))};
+    }
+   }
   }
-  if (now >= motion.next) {
-   const nearby = [...positions].filter(([fish,point]) => !state.fish[fish].away && fish !== motion.holder &&
-    Math.hypot(point.x + 43 - motion.x,point.y + 25 - (height - centerHeight - motion.lift)) < 74 &&
-    ![...toyMotion.values()].some(other => other.holder === fish));
-   if (nearby.length && Math.random() < (motion.holder === undefined ? 0.50 : 0.12)) {
+  const boost = gathering && motion.holder === undefined && motion.lastKnock !== knock &&
+   Math.hypot(knock.x - motion.x,knock.y - (height - centerHeight - motion.lift)) < 140;
+  if (!motion.flight && (now >= motion.next || boost)) {
+   const nearby = [...positions].filter(([fish,point]) => isFree(fish) && fish !== motion.holder &&
+    (!boost || fish !== knock.scared) &&
+    Math.hypot(point.x + 43 - motion.x,point.y + 25 - (height - centerHeight - motion.lift)) < 74);
+   if (boost && nearby.length) motion.lastKnock = knock;
+   if (nearby.length && Math.random() < (boost ? .8 : motion.holder === undefined ? .5 : .12)) {
     motion.holder = nearby[Math.floor(Math.random() * nearby.length)][0];
     motion.visitor = undefined;
+    motion.received = false;
     motion.gripOffset = (Math.random() - 0.5) * 16;
     motion.release = now + 3000 + Math.random() * 3500;
    }
-   motion.next = now + 2200 + Math.random() * 2700;
+   if (!boost || nearby.length) motion.next = now + 2200 + Math.random() * 2700;
   }
   const carrier = positions.get(motion.holder);
   if (carrier) {
@@ -578,7 +611,7 @@ function moveToys(now,tank) {
    motion.lift = lift;
    motion.depth = carrier.depth;
    prop.style.zIndex = Math.max(1,layerAt(motion.depth) - 1);
-  } else {
+  } else if (!motion.flight) {
    const before = motion.lift;
    motion.lift += (rest - motion.lift) * (1 - Math.exp(-elapsed / (floating ? 1250 : 1050)));
    if (!floating && motion.lift < 1) {
