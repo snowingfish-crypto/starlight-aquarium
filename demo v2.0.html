@@ -100,8 +100,14 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
 .game-fish.active{filter:drop-shadow(0 0 8px #9effe4)}
 .game-fish.bystander{opacity:.65}
 #leg-controls button{padding:5px 8px}#leg-controls svg{width:35px}
-.feeding-grain{position:absolute;top:0;z-index:114;width:8px;height:8px;border-radius:50%;pointer-events:none;background:var(--grain);box-shadow:0 0 7px var(--grain);animation:feed-drop 1.55s ease-out both}
-@keyframes feed-drop{0%{opacity:0;transform:translate(0,-12px)}13%{opacity:1;transform:translate(0,12px)}86%{opacity:1;transform:translate(var(--drift),var(--depth))}100%{opacity:0;transform:translate(var(--drift),var(--depth)) scale(.35)}}
+.feeding-grain{position:absolute;top:0;z-index:114;width:var(--grain-size);height:var(--grain-size);border-radius:45%;pointer-events:none;background:var(--grain);box-shadow:0 0 6px var(--grain);animation:feed-drop 2.8s linear both}
+@keyframes feed-drop{
+ 0%{opacity:0;transform:translate(0,-14px)}
+ 6%{opacity:1;transform:translate(0,10px);animation-timing-function:cubic-bezier(.15,.55,.55,1)}
+ 35%{opacity:1;transform:translate(calc(var(--drift) * .38),calc(var(--depth) * .53));animation-timing-function:ease-out}
+ 86%{opacity:.9;transform:translate(var(--drift),var(--depth))}
+ 100%{opacity:0;transform:translate(var(--drift),var(--depth)) scale(.35)}
+}
 .tank-props svg[data-pass]{filter:drop-shadow(0 0 8px #9cf3ff)}
 .game-fish{width:clamp(33px,9vw,61px)}.game-fish svg{width:100%}
 .relay-house{position:absolute;inset:23% 22% 16%;background:#8b7967;clip-path:polygon(50% 0,100% 31%,100% 100%,0 100%,0 31%)}
@@ -795,28 +801,34 @@ function render() {
  byId('return').hidden = !fish.away;
 }
 
-function eat(index, amount, food = state.foodChoice, count = 1) {
+function startPour() {
+ const tank = byId('tank');
+ return {x:tank.clientWidth * (.2 + Math.random() * .6),y:tank.clientHeight * .35,start:performance.now(),grains:0};
+}
+
+function eat(index, amount, food = state.foodChoice, count = 1, pour = startPour()) {
  const fish = state.fish[index];
  state.stock[food] -= count;
  fish.food = clamp(fish.food + amount * count);
  if (food === index + 1) fish.mood = clamp(fish.mood + 12 * count);
  const tank = byId('tank');
- const fishPosition = positions.get(index);
- const x = Math.max(16,Math.min(tank.clientWidth - 16,fishPosition ? fishPosition.x + 43 + (fishPosition.direction ?? 1) * 28 : tank.clientWidth * species[index].x / 100));
- const y = Math.max(42,Math.min(tank.clientHeight - 35,fishPosition ? fishPosition.y + 18 : tank.clientHeight * species[index].y / 100));
- const start = performance.now();
- foodTargets.set(index,{x,y,until:start + 1850});
- for (let i = 0; i < Math.min(10,3 + count); i++) {
+ const offset = index * Math.PI * 2 / species.length;
+ foodTargets.set(index,{x:pour.x + 25 * Math.cos(offset),y:pour.y + 14 * Math.sin(offset),until:pour.start + 4600});
+ const colors = ['#f7c668','#ef8098','#80dfb4','#8ac9fa','#bda2f1','#ffc09a'];
+ for (let i = 0; i < Math.min(7,3 + count) && pour.grains < 28; i++) {
+  const order = pour.grains++;
   const grain = document.createElement('span');
   grain.className = 'feeding-grain';
   grain.setAttribute('aria-hidden','true');
-  grain.style.left = `${x + (i % 3 - 1) * 8}px`;
-  grain.style.animationDelay = `${i * 55}ms`;
-  grain.style.setProperty('--grain',['#e9c789','#f47986','#f7ad63','#8ce89e','#94defa','#ffe1a5'][food]);
-  grain.style.setProperty('--drift',`${(i % 5 - 2) * 9}px`);
-  grain.style.setProperty('--depth',`${y + (i % 3 - 1) * 7}px`);
+  const delay = order * 66;
+  grain.style.left = `${pour.x + (Math.random() - .5) * 16}px`;
+  grain.style.animationDelay = `${delay}ms`;
+  grain.style.setProperty('--grain',colors[(food + order) % colors.length]);
+  grain.style.setProperty('--grain-size',`${5 + Math.random() * 4}px`);
+  grain.style.setProperty('--drift',`${(Math.random() - .5) * 88}px`);
+  grain.style.setProperty('--depth',`${pour.y + (Math.random() - .5) * 40}px`);
   tank.append(grain);
-  setTimeout(() => grain.remove(),1600 + i * 55);
+  setTimeout(() => grain.remove(),2850 + delay);
  }
 }
 
@@ -864,8 +876,9 @@ const actions = {
    .filter(fish => !fish.away && fish.food < 100).sort((a,b) => a.food - b.food);
   const served = present.slice(0, state.stock[state.foodChoice]);
   const gains = new Map();
+  const pour = startPour();
   served.forEach(({index,food}, rank) => {
-   eat(index, 22 - rank * 3);
+   eat(index,22 - rank * 3,state.foodChoice,1,pour);
    gains.set(index, state.fish[index].food - food);
   });
   showResults(`全缸投喂 · ${foods[state.foodChoice].name}`, state.fish.map((fish,index) => {
@@ -1023,7 +1036,8 @@ byId('feed-form').addEventListener('submit', event => {
   render();
   return;
  }
- portions.forEach((quantity,i) => { if (quantity) eat(feedingFish,35,i,quantity); });
+ const pour = startPour();
+ portions.forEach((quantity,i) => { if (quantity) eat(feedingFish,35,i,quantity,pour); });
  byId('status').innerHTML = fishIcon(feedingFish) + escapeHtml(`${fishName(feedingFish)}吃了 ${count} 份饲料，饱食 ${Math.round(fish.food)}%，愉悦 ${Math.round(fish.mood)}%。`);
  byId('feed-dialog').close();
  save();
