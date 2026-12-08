@@ -100,14 +100,16 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
 .game-fish.active{filter:drop-shadow(0 0 8px #9effe4)}
 .game-fish.bystander{opacity:.65}
 #leg-controls button{padding:5px 8px}#leg-controls svg{width:35px}
-.feeding-grain{position:absolute;top:0;z-index:114;width:var(--grain-size);height:var(--grain-size);border-radius:45%;pointer-events:none;background:var(--grain);box-shadow:0 0 6px var(--grain);animation:feed-drop 2.8s linear both}
+.feeding-grain{position:absolute;top:0;z-index:114;width:var(--grain-size);height:var(--grain-size);border-radius:45%;pointer-events:none;background:var(--grain);box-shadow:0 0 6px var(--grain);animation:feed-drop 4.8s linear both}
 @keyframes feed-drop{
  0%{opacity:0;transform:translate(0,-14px)}
- 6%{opacity:1;transform:translate(0,10px);animation-timing-function:cubic-bezier(.15,.55,.55,1)}
- 35%{opacity:1;transform:translate(calc(var(--drift) * .38),calc(var(--depth) * .53));animation-timing-function:ease-out}
+ 5%{opacity:1;transform:translate(0,10px);animation-timing-function:linear}
+ 45%{opacity:1;transform:translate(calc(var(--drift) * .42),calc(var(--depth) * .56));animation-timing-function:ease-out}
  86%{opacity:.9;transform:translate(var(--drift),var(--depth))}
  100%{opacity:0;transform:translate(var(--drift),var(--depth)) scale(.35)}
 }
+.inline-feed{margin-top:12px;padding:12px;background:#182c43;border-radius:10px}
+.inline-feed header{margin:0}.inline-feed h2{font-size:17px}.inline-feed .tiles{grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}
 .tank-props svg[data-pass]{filter:drop-shadow(0 0 8px #9cf3ff)}
 .game-fish{width:clamp(33px,9vw,61px)}.game-fish svg{width:100%}
 .relay-house{position:absolute;inset:23% 22% 16%;background:#8b7967;clip-path:polygon(50% 0,100% 31%,100% 100%,0 100%,0 31%)}
@@ -149,13 +151,23 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
   </div>
   <p class="info muted" id="water"></p>
   <p id="status" role="status">选一条鱼，看看它喜欢什么。</p>
+  <details id="feed-results" hidden><summary id="feed-results-title"></summary><ul id="feed-results-items" class="results"></ul></details>
+  <section id="feed-panel" class="inline-feed" aria-labelledby="feed-title" hidden>
+   <header><h2 id="feed-title" tabindex="-1"></h2><button id="close-feed">关闭</button></header>
+   <form id="feed-form">
+    <div id="feed-food" class="tiles"></div>
+    <p id="feed-total" aria-live="polite">共 0 份</p>
+    <button id="feed-confirm">确认喂食</button>
+   </form>
+   <p id="feed-status" class="info" role="status"></p>
+  </section>
  </section>
  <aside>
   <section class="panel"><h2>我的鱼</h2><div class="roster" id="roster"></div></section>
   <section class="panel">
    <h2 id="name"></h2><p class="muted" id="bio"></p><div id="stats"></div>
    <form id="rename"><label>鱼名 <input id="fish-name" maxlength="16" required></label><button>保存</button></form>
-   <div class="actions" id="care"><button id="open-feed">单独喂食</button></div>
+   <div class="actions" id="care"><button id="open-feed" aria-controls="feed-panel" aria-expanded="false">单独喂食</button></div>
    <div class="actions" id="return"><button data-action="invite">邀请回家</button></div>
   </section>
  </aside>
@@ -175,15 +187,6 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
  <div class="dialog-head"><h2 id="bag-title">背包</h2><button data-close>关闭</button></div>
  <div id="bag-items" class="tiles"></div>
  <p id="bag-status" class="info" role="status"></p>
-</dialog>
-<dialog id="feed-dialog" aria-labelledby="feed-title">
- <div class="dialog-head"><h2 id="feed-title"></h2><button data-close>关闭</button></div>
- <form id="feed-form">
-  <div id="feed-food" class="tiles"></div>
-  <p id="feed-total" aria-live="polite">共 0 份</p>
-  <button id="feed-confirm">确认喂食</button>
- </form>
- <p id="feed-status" class="info" role="status"></p>
 </dialog>
 <dialog id="plant-dialog" aria-labelledby="plant-title">
  <div class="dialog-head"><h2 id="plant-title">种植水草</h2><button data-close>关闭</button></div>
@@ -446,8 +449,9 @@ function swim(now) {
     y = Math.max(0, Math.min(height, targetY + 14 * Math.sin(offset)));
    } else if (foodTargets.get(index)?.until > now) {
     const target = foodTargets.get(index);
-    x = Math.max(0,Math.min(width,target.x - 42));
-    y = Math.max(0,Math.min(height,target.y - 25));
+    const {x:foodX,y:foodY} = foodSwimTarget(target,now);
+    x = Math.max(0,Math.min(width,foodX - 42));
+    y = Math.max(0,Math.min(height,foodY - 25));
    } else if (ball?.fish === index) {
     x = Math.max(0,Math.min(width,ball.x - button.offsetWidth / 2 + 20 * Math.cos(now / 430)));
     y = Math.max(0,Math.min(height,ball.y - button.offsetHeight / 2 + 16 * Math.sin(now / 550)));
@@ -803,7 +807,12 @@ function render() {
 
 function startPour() {
  const tank = byId('tank');
- return {x:tank.clientWidth * (.2 + Math.random() * .6),y:tank.clientHeight * .35,start:performance.now(),grains:0};
+ return {x:tank.clientWidth * (.24 + Math.random() * .52),y:tank.clientHeight * .35,start:performance.now(),grains:0};
+}
+
+function foodSwimTarget(target,now) {
+ const angle = target.phase + (now - target.start) / 1400;
+ return {x:target.x + 64 * Math.cos(angle),y:target.y + 38 * Math.sin(angle)};
 }
 
 function eat(index, amount, food = state.foodChoice, count = 1, pour = startPour()) {
@@ -813,14 +822,14 @@ function eat(index, amount, food = state.foodChoice, count = 1, pour = startPour
  if (food === index + 1) fish.mood = clamp(fish.mood + 12 * count);
  const tank = byId('tank');
  const offset = index * Math.PI * 2 / species.length;
- foodTargets.set(index,{x:pour.x + 25 * Math.cos(offset),y:pour.y + 14 * Math.sin(offset),until:pour.start + 4600});
+ foodTargets.set(index,{x:pour.x,y:pour.y,phase:offset,start:pour.start,until:pour.start + 7800});
  const colors = ['#f7c668','#ef8098','#80dfb4','#8ac9fa','#bda2f1','#ffc09a'];
  for (let i = 0; i < Math.min(7,3 + count) && pour.grains < 28; i++) {
   const order = pour.grains++;
   const grain = document.createElement('span');
   grain.className = 'feeding-grain';
   grain.setAttribute('aria-hidden','true');
-  const delay = order * 66;
+  const delay = order * 100;
   grain.style.left = `${pour.x + (Math.random() - .5) * 16}px`;
   grain.style.animationDelay = `${delay}ms`;
   grain.style.setProperty('--grain',colors[(food + order) % colors.length]);
@@ -828,7 +837,7 @@ function eat(index, amount, food = state.foodChoice, count = 1, pour = startPour
   grain.style.setProperty('--drift',`${(Math.random() - .5) * 88}px`);
   grain.style.setProperty('--depth',`${pour.y + (Math.random() - .5) * 40}px`);
   tank.append(grain);
-  setTimeout(() => grain.remove(),2850 + delay);
+  setTimeout(() => grain.remove(),4850 + delay);
  }
 }
 
@@ -881,11 +890,14 @@ const actions = {
    eat(index,22 - rank * 3,state.foodChoice,1,pour);
    gains.set(index, state.fish[index].food - food);
   });
-  showResults(`全缸投喂 · ${foods[state.foodChoice].name}`, state.fish.map((fish,index) => {
+  const rows = state.fish.map((fish,index) => {
    if (gains.has(index)) return {index,text:`${fishName(index)}：1 份，饱食 +${Math.round(gains.get(index) * 10) / 10}`};
    const reason = fish.away ? '已离家' : fish.food >= 100 ? '已吃饱' : '库存不足';
    return {index,text:`${fishName(index)}：0 份（${reason}）`};
-  }));
+  });
+  byId('feed-results-title').textContent = `投喂明细 · ${foods[state.foodChoice].name}`;
+  byId('feed-results-items').innerHTML = rows.map(({index,text}) => `<li>${fishIcon(index)}${escapeHtml(text)}</li>`).join('');
+  byId('feed-results').hidden = false;
   return `全缸投喂结束，共用掉 ${served.length} 份饲料。`;
  },
  clean() { state.clean = 100; return '鱼缸清理好了。'; },
@@ -1008,8 +1020,15 @@ byId('open-feed').onclick = () => {
  portions.fill(0);
  byId('feed-food').innerHTML = foods.map(({name},i) => `<div class="food-card" data-portion="${i}"><button class="food-add" type="button"><span aria-hidden="true">${foodIcons[i]}</span>${name}</button><div class="food-stepper"><button type="button" data-minus aria-label="减少一份${name}">‹</button><output>0 份</output><button type="button" aria-label="增加一份${name}">›</button></div><small>库存 ${state.stock[i]} 份</small></div>`).join('');
  feedLimits();
- byId('feed-dialog').showModal();
+ byId('feed-panel').hidden = false;
+ byId('open-feed').setAttribute('aria-expanded','true');
+ byId('feed-title').focus();
 };
+function closeFeed() {
+ byId('feed-panel').hidden = true;
+ byId('open-feed').setAttribute('aria-expanded','false');
+}
+byId('close-feed').onclick = () => { closeFeed(); byId('open-feed').focus(); };
 byId('feed-food').onclick = event => {
  const card = event.target.closest('[data-portion]');
  if (!card) return;
@@ -1039,7 +1058,8 @@ byId('feed-form').addEventListener('submit', event => {
  const pour = startPour();
  portions.forEach((quantity,i) => { if (quantity) eat(feedingFish,35,i,quantity,pour); });
  byId('status').innerHTML = fishIcon(feedingFish) + escapeHtml(`${fishName(feedingFish)}吃了 ${count} 份饲料，饱食 ${Math.round(fish.food)}%，愉悦 ${Math.round(fish.mood)}%。`);
- byId('feed-dialog').close();
+ closeFeed();
+ byId('tank').scrollIntoView({block:'nearest'});
  save();
  render();
 });
