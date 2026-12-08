@@ -97,6 +97,12 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
 .game-field{position:relative;height:clamp(200px,43vh,360px);overflow:hidden;border:1px solid #5f8aa1;border-radius:12px;background:radial-gradient(ellipse at top,#244f69,#071c2e);touch-action:none;cursor:crosshair;margin-top:12px}
 .game-object,.game-fish,.game-door,.game-grass{position:absolute;transform:translate(-50%,-50%);pointer-events:none}
 .game-object{font-size:29px;text-shadow:0 0 12px #d5ffff}
+.game-fish.active{filter:drop-shadow(0 0 8px #9effe4)}
+.game-fish.bystander{opacity:.65}
+#leg-controls button{padding:5px 8px}#leg-controls svg{width:35px}
+.feeding-grain{position:absolute;top:0;z-index:114;width:8px;height:8px;border-radius:50%;pointer-events:none;background:var(--grain);box-shadow:0 0 7px var(--grain);animation:feed-drop 1.55s ease-out both}
+@keyframes feed-drop{0%{opacity:0;transform:translate(0,-12px)}13%{opacity:1;transform:translate(0,12px)}86%{opacity:1;transform:translate(var(--drift),var(--depth))}100%{opacity:0;transform:translate(var(--drift),var(--depth)) scale(.35)}}
+.tank-props svg[data-pass]{filter:drop-shadow(0 0 8px #9cf3ff)}
 .game-fish{width:clamp(33px,9vw,61px)}.game-fish svg{width:100%}
 .relay-house{position:absolute;inset:23% 22% 16%;background:#8b7967;clip-path:polygon(50% 0,100% 31%,100% 100%,0 100%,0 31%)}
 .relay-window{position:absolute;width:12%;height:22%;transform:translate(-50%,-50%);border:3px solid #d5ba95;border-radius:12px;background:#14283c}
@@ -188,6 +194,7 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
  <p id="game-help"></p>
  <div id="game-field" class="game-field" tabindex="0" aria-label="小游戏区域，可用鼠标或方向键和空格操作"></div>
  <div class="actions" id="relay-controls" hidden><button id="relay-left">接左出口</button><button id="relay-right">接右出口</button></div>
+ <div class="actions" id="leg-controls" aria-label="选择接棒的鱼" hidden></div>
  <p id="game-hud" role="status"></p>
 </dialog>
 <dialog id="reset-dialog" aria-labelledby="reset-title">
@@ -416,17 +423,25 @@ function swim(now) {
    let x = Math.max(0,Math.min(width,(0.5 + 0.42 * Math.sin(angle) + wander.x) * width));
    let y = Math.max(0,Math.min(height,(0.48 + 0.16 * Math.sin(angle * 1.7 + index) + (index - 2) * 0.11 + wander.y) * height));
    const origin = previous ?? {x,y};
+   const pass = [...toyMotion.values()].find(toy => toy.flight?.start > now && (toy.flight.giver === index || toy.flight.fish === index))?.flight;
    const scared = reacting && knock.scared === index;
    const visitClock = now + index * 4600;
    const visitTime = visitClock % 26000;
    const visiting = opening && visitTime < 7800;
    let doorwayDepth;
-   if (reacting) {
+   if (pass) {
+    x = origin.x;
+    y = origin.y;
+   } else if (reacting) {
     const offset = index * Math.PI * 2 / species.length + (now - knock.start) / 360;
     const targetX = scared ? (knock.x < tank.clientWidth / 2 ? width : 0) : knock.x - button.offsetWidth / 2 + 42 * Math.cos(offset);
     const targetY = scared ? (knock.y < tank.clientHeight / 2 ? height * 0.85 : height * 0.15) : knock.y - button.offsetHeight / 2 + 34 * Math.sin(offset);
     x = Math.max(0, Math.min(width, targetX + (scared ? 28 : 16) * Math.cos(offset)));
     y = Math.max(0, Math.min(height, targetY + 14 * Math.sin(offset)));
+   } else if (foodTargets.get(index)?.until > now) {
+    const target = foodTargets.get(index);
+    x = Math.max(0,Math.min(width,target.x - 42));
+    y = Math.max(0,Math.min(height,target.y - 25));
    } else if (ball?.fish === index) {
     x = Math.max(0,Math.min(width,ball.x - button.offsetWidth / 2 + 20 * Math.cos(now / 430)));
     y = Math.max(0,Math.min(height,ball.y - button.offsetHeight / 2 + 16 * Math.sin(now / 550)));
@@ -451,7 +466,8 @@ function swim(now) {
    y = origin.y + dy * fraction;
    const targetDepth = doorwayDepth ?? (y + button.offsetHeight / 2) / tank.clientHeight + 0.31 * Math.sin(angle * 0.73 + index);
    const depth = origin.depth === undefined ? targetDepth : origin.depth + (targetDepth - origin.depth) * (1 - Math.exp(-elapsed / 160));
-   const direction = Math.abs(x - origin.x) < 0.02 ? origin.direction ?? 1 : Math.sign(x - origin.x);
+   const partner = pass && positions.get(pass.giver === index ? pass.fish : pass.giver);
+   const direction = partner ? (Math.sign(partner.x - x) || 1) : Math.abs(x - origin.x) < 0.02 ? origin.direction ?? 1 : Math.sign(x - origin.x);
    positions.set(index, {x,y,direction,time:now,angle,depth,wander});
    button.style.left = `${x}px`;
    button.style.top = `${y}px`;
@@ -508,6 +524,7 @@ function renderInventory() {
 const propLayer = byId('tank-props');
 let facilityDrag;
 const toyMotion = new Map();
+const foodTargets = new Map();
 function bubbleBallTarget(now,tank) {
  const ball = toyMotion.get(1);
  if (!ball || ball.flight || ball.holder !== undefined || facilityDrag?.id === 1 || now + 3000 < ball.next) return null;
@@ -558,15 +575,21 @@ function moveToys(now,tank) {
   const isFree = fish => !state.fish[fish].away && ![...toyMotion.values()].some(other => other.holder === fish);
   if (motion.flight) {
    const pass = motion.flight;
-   const t = Math.min(1,(now - pass.start) / 620);
+   const t = Math.max(0,Math.min(1,(now - pass.start) / 1100));
    motion.x = pass.x + (pass.targetX - pass.x) * t;
-   motion.lift = Math.max(0,Math.min(liftLimit,pass.lift + (pass.targetLift - pass.lift) * t + 28 * Math.sin(Math.PI * t)));
+   motion.lift = Math.max(0,Math.min(liftLimit,pass.lift + (pass.targetLift - pass.lift) * t + 42 * Math.sin(Math.PI * t)));
    if (t === 1) {
     const receiver = positions.get(pass.fish);
     if (receiver && isFree(pass.fish) && Math.hypot(receiver.x + 43 - motion.x,receiver.y + 43 - (height - centerHeight - motion.lift)) < 65) {
      motion.holder = pass.fish;
      motion.release = now + 3000;
      motion.received = true;
+     const splash = document.createElement('span');
+     splash.className = 'ripple';
+     splash.style.left = `${motion.x}px`;
+     splash.style.top = `${height - centerHeight - motion.lift}px`;
+     tank.append(splash);
+     setTimeout(() => splash.remove(),700);
     }
     motion.flight = undefined;
     motion.next = now + 5000;
@@ -581,7 +604,7 @@ function moveToys(now,tank) {
      .sort((a,b) => Math.abs(a[1].x + 43 - motion.x) - Math.abs(b[1].x + 43 - motion.x))[0];
     if (receiver) {
      const [fish,p] = receiver;
-     motion.flight = {fish,start:now,x:motion.x,lift:motion.lift,
+     motion.flight = {fish,giver,start:now + 400,x:motion.x,lift:motion.lift,
       targetX:Math.max(33,Math.min(width - 33,p.x + 43 + (p.direction ?? 1) * 16)),
       targetLift:Math.max(0,Math.min(liftLimit,height - centerHeight - p.y - 43))};
     }
@@ -621,6 +644,7 @@ function moveToys(now,tank) {
    prop.style.zIndex = layerAt(motion.depth ?? propDepth[index]);
   }
   toyMotion.set(index,motion);
+  prop.toggleAttribute('data-pass',Boolean(motion.flight));
   prop.style.setProperty('--prop-x',`${motion.x / width * 100}%`);
   prop.style.setProperty('--prop-y',`${-motion.lift}px`);
  }
@@ -776,15 +800,24 @@ function eat(index, amount, food = state.foodChoice, count = 1) {
  state.stock[food] -= count;
  fish.food = clamp(fish.food + amount * count);
  if (food === index + 1) fish.mood = clamp(fish.mood + 12 * count);
- const bite = document.createElement('span');
- bite.className = 'bite';
- bite.setAttribute('aria-hidden','true');
- bite.textContent = foodIcons[food];
- const point = positions.get(index);
- bite.style.left = point ? `${point.x + 42}px` : `${species[index].x}%`;
- bite.style.top = point ? `${point.y + 20}px` : `${species[index].y}%`;
- byId('tank').append(bite);
- setTimeout(() => bite.remove(),1750);
+ const tank = byId('tank');
+ const fishPosition = positions.get(index);
+ const x = Math.max(16,Math.min(tank.clientWidth - 16,fishPosition ? fishPosition.x + 43 + (fishPosition.direction ?? 1) * 28 : tank.clientWidth * species[index].x / 100));
+ const y = Math.max(42,Math.min(tank.clientHeight - 35,fishPosition ? fishPosition.y + 18 : tank.clientHeight * species[index].y / 100));
+ const start = performance.now();
+ foodTargets.set(index,{x,y,until:start + 1850});
+ for (let i = 0; i < Math.min(10,3 + count); i++) {
+  const grain = document.createElement('span');
+  grain.className = 'feeding-grain';
+  grain.setAttribute('aria-hidden','true');
+  grain.style.left = `${x + (i % 3 - 1) * 8}px`;
+  grain.style.animationDelay = `${i * 55}ms`;
+  grain.style.setProperty('--grain',['#e9c789','#f47986','#f7ad63','#8ce89e','#94defa','#ffe1a5'][food]);
+  grain.style.setProperty('--drift',`${(i % 5 - 2) * 9}px`);
+  grain.style.setProperty('--depth',`${y + (i % 3 - 1) * 7}px`);
+  tank.append(grain);
+  setTimeout(() => grain.remove(),1600 + i * 55);
+ }
 }
 
 function showResults(title, rows) {
@@ -920,8 +953,8 @@ function play(indices, game, fraction = 1) {
    continue;
   }
   const before = fish.mood;
-  const gain = Math.min(100 - fish.mood,(index === game ? 20 : 10) * fraction);
-  if (gain > 0) state.credits++;
+  const participation = fraction instanceof Map ? (fraction.has(index) ? 1 : 0) : fraction;
+  const gain = Math.min(100 - fish.mood,(index === game ? 20 : 10) * participation);
   fish.mood += gain;
   const displayedBefore = Math.round(before);
   const displayedAfter = Math.round(fish.mood);
@@ -1015,6 +1048,7 @@ byId('confirm-reset').onclick = () => {
  knock = undefined;
  positions.clear();
  toyMotion.clear();
+ foodTargets.clear();
  byId('sand').replaceChildren();
  byId('fish-name').value = fishName(selected);
  byId('status').textContent = '鱼缸已重置。';
@@ -1099,13 +1133,13 @@ byId('rename').addEventListener('submit', event => {
 const gameField = byId('game-field');
 const gameDialog = byId('game-dialog');
 const gameRules = [
- ['按住拖动光棒，让鱼追着光穿过三个光圈。',30],
+ ['按住拖动光棒，带当前领游鱼穿过光圈。多人模式在每个光圈后自己选下一棒。',30],
  ['按住球往场内拨，再松手。鱼会把球顶回来，接住三次。',35],
- ['移动鼠标旋转镜面球，让反光在每个目标上停一小会儿。',35],
+ ['移动鼠标旋转镜面球，让反光在目标上停一小会儿，并留意当前追光的鱼。',35],
  ['观察摇动的水草和偶尔露出的鱼尾，点出每一条鱼。',45],
  ['看鱼从哪边探头，选择同侧出口接物件。猜错可以再试。',Infinity]
 ];
-const gates = [{x:24,y:35},{x:51,y:65},{x:77,y:34}];
+const gates = [{x:24,y:35},{x:51,y:65},{x:77,y:34},{x:32,y:71},{x:70,y:68}];
 let session;
 const distance = (a,b) => Math.hypot(a.x - b.x,a.y - b.y);
 const point = (x,y) => ({x:Math.max(3,Math.min(97,x)),y:Math.max(6,Math.min(94,y))});
@@ -1115,11 +1149,13 @@ function startGame(indices,activity) {
  const kind = [0,1,3,2,4][activity];
  session = {
   kind, activity, time:0, progress:0, dwell:0, cursor:{x:16,y:64}, held:false,
+  lead:0, waiting:false, completedBy:new Map(),
   actors:indices.map((index,i) => ({index,x:12 + i * 7,y:38 + i * 8,done:false})),
   ball:{x:14,y:60,phase:'ready',vx:0,vy:0}
  };
  if (kind === 4) session.relay = {side:Math.random() < .5 ? -1 : 1,phase:'waiting',until:.75};
  byId('relay-controls').hidden = kind !== 4;
+ updateLegControls(session);
  byId('game-title').textContent = species[activity].toy;
  byId('game-help').textContent = gameRules[kind][0];
  drawGame(session);
@@ -1128,7 +1164,39 @@ function startGame(indices,activity) {
  requestAnimationFrame(gameFrame);
 }
 
-function gameGoal(game) { return game.kind >= 3 ? game.actors.length : 3; }
+function gameGoal(game) { return game.kind >= 3 ? game.actors.length : game.kind === 1 ? 3 : Math.max(3,game.actors.length); }
+
+function updateLegControls(game) {
+ const controls = byId('leg-controls');
+ controls.hidden = game.kind !== 0 || !game.waiting;
+ if (controls.hidden) return;
+ let choices = game.actors.filter((actor,i) => i !== game.lead && !game.completedBy.has(actor.index));
+ if (!choices.length) choices = game.actors.filter((_,i) => i !== game.lead);
+ controls.innerHTML = choices.map(actor => `<button type="button" data-leg="${actor.index}">${fishIcon(actor.index)}${escapeHtml(fishName(actor.index))}</button>`).join('');
+}
+
+byId('leg-controls').onclick = event => {
+ const button = event.target.closest('[data-leg]');
+ if (!button || session?.kind !== 0 || !session.waiting) return;
+ session.lead = session.actors.findIndex(actor => actor.index === Number(button.dataset.leg));
+ session.waiting = false;
+ session.held = false;
+ updateLegControls(session);
+ gameField.focus();
+};
+
+function completeLeg(game) {
+ const actor = game.actors[game.lead];
+ game.completedBy.set(actor.index,true);
+ game.progress++;
+ if (game.progress >= gameGoal(game)) return;
+ if (game.kind === 2) game.lead = (game.lead + 1) % game.actors.length;
+ else if (game.actors.length > 1) {
+  game.waiting = true;
+  game.held = false;
+  updateLegControls(game);
+ }
+}
 
 function gameFrame(now) {
  const game = session;
@@ -1173,8 +1241,9 @@ function stepGame(game,dt) {
  }
  if (kind === 2) {
   const light = reflected(cursor);
-  game.dwell = distance(light,gates[game.progress] ?? light) < 8 ? game.dwell + dt : 0;
-  if (game.dwell >= .55) { game.progress++; game.dwell = 0; }
+  const blocked = actors.some((actor,i) => i !== game.lead && distance(actor,light) < 7);
+  game.dwell = !blocked && distance(light,gates[game.progress] ?? light) < 8 && distance(actors[game.lead],light) < 13 ? game.dwell + dt : 0;
+  if (game.dwell >= .55) { completeLeg(game); game.dwell = 0; }
  }
  for (const [i,actor] of actors.entries()) {
   if (kind === 3) {
@@ -1184,11 +1253,11 @@ function stepGame(game,dt) {
   }
   let target = {x:26 + i * 12 + Math.sin(game.time + i) * 8,y:50 + 13 * Math.cos(game.time + i)};
   if (kind === 1 && ball.phase === 'out') target = ball;
-  else if (kind === 2) target = reflected(cursor);
-  else if (game.held) target = point(cursor.x - i * 3,cursor.y + (i % 3 - 1) * 4);
+  else if (kind === 2 && i === game.lead) target = reflected(cursor);
+  else if (kind === 0 && game.held && !game.waiting && i === game.lead) target = cursor;
   moveActor(actor,target,kind === 1 ? 25 : 31 - i * 2,dt);
  }
- if (kind === 0 && game.held && gates[game.progress] && actors.some(actor => distance(actor,gates[game.progress]) < 8)) game.progress++;
+ if (kind === 0 && game.held && !game.waiting && gates[game.progress] && distance(actors[game.lead],gates[game.progress]) < 8) completeLeg(game);
  if (kind === 1 && (ball.phase === 'out' || ball.phase === 'back')) {
   ball.x += ball.vx * dt;
   ball.y = point(ball.x,ball.y + ball.vy * dt).y;
@@ -1227,10 +1296,13 @@ function drawGame(game) {
   if (byId('game-hud').textContent !== hud) byId('game-hud').textContent = hud;
   return;
  }
- if (kind === 0 || kind === 2) gates.forEach((gate,i) => pieces.push(sprite('game-object',gate.x,gate.y,i < game.progress ? '✓' : i === game.progress ? '◉' : '○')));
+ if (kind === 0 || kind === 2) gates.slice(0,gameGoal(game)).forEach((gate,i) => pieces.push(sprite('game-object',gate.x,gate.y,i < game.progress ? '✓' : i === game.progress ? '◉' : '○')));
  actors.forEach((actor,i) => {
   const glimpse = Math.sin(game.time * 2.4 + i * 1.7) > .57 || game.time > 22;
-  if (kind !== 3 || actor.done) pieces.push(sprite('game-fish',actor.x,actor.y,fishIcon(actor.index)));
+  if (kind !== 3 || actor.done) {
+   const role = kind === 0 || kind === 2 ? i === game.lead ? ' active' : ' bystander' : '';
+   pieces.push(sprite('game-fish' + role,actor.x,actor.y,fishIcon(actor.index)));
+  }
   else if (glimpse) pieces.push(sprite('game-object',actor.x,actor.y,'〰'));
  });
  if (kind === 3) {
@@ -1245,7 +1317,8 @@ function drawGame(game) {
   pieces.push(sprite('game-object',50,50,'🪩'),sprite('game-object',light.x,light.y,'✧'),sprite('game-object',cursor.x,cursor.y,'◌'));
  } else if (kind !== 3) pieces.push(sprite('game-object',cursor.x,cursor.y,kind === 0 ? '✦' : '⚑'));
  gameField.innerHTML = pieces.join('');
- const hud = `${game.progress} / ${gameGoal(game)} · 剩余 ${Math.max(0,Math.ceil(gameRules[kind][1] - game.time))} 秒`;
+ const handoff = game.waiting ? ' · 自选下一棒' : kind === 0 || kind === 2 ? ` · 当前：${fishName(actors[game.lead].index)}` : '';
+ const hud = `${game.progress} / ${gameGoal(game)} · 剩余 ${Math.max(0,Math.ceil(gameRules[kind][1] - game.time))} 秒${handoff}`;
  if (byId('game-hud').textContent !== hud) byId('game-hud').textContent = hud;
 }
 
@@ -1315,7 +1388,8 @@ function finishGame() {
  gameDialog.close();
  const goal = gameGoal(game);
  const title = game.progress >= goal ? '完成' : `时间到 · ${game.progress}/${goal}`;
- const rows = play(game.actors.map(actor => actor.index),game.activity,game.progress / goal);
+ if (game.progress >= goal) state.credits++;
+ const rows = play(game.actors.map(actor => actor.index),game.activity,game.kind === 0 || game.kind === 2 ? game.completedBy : game.progress / goal);
  showResults(`${species[game.activity].toy} · ${title}`,rows);
  save();
  render();
