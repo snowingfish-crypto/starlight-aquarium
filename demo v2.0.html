@@ -286,7 +286,7 @@ const lampHues = [0,28,52,147,206,235,278];
 byId('light').innerHTML = lights.map(([name], i) => `<button class="swatch" data-light="${i}" title="${name}灯" aria-label="${name}灯" style="--swatch:${name === '白' ? '#edf4f8' : `hsl(${lampHues[i]} 70% 47%)`}"></button>`).join('') + '<button class="swatch" data-light="-1" aria-label="关灯" title="关灯" style="--swatch:#273343">／</button>';
 byId('fish-name').value = fishName(selected);
 byId('shop-food').innerHTML = foods.map(({name,price}, i) => `<button class="tile" data-buy="${i}"><span aria-hidden="true">${foodIcons[i]}</span>${name}<small>${price} 星币 · 一份</small></button>`).join('');
-byId('shop-seed').innerHTML = seeds.map(({name,color}, i) => `<button class="tile" data-seed-buy="${i}"><span aria-hidden="true" style="color:${color}">✿</span>${name}<small>${seedPrice + i} 星币 · 一份</small></button>`).join('') + '<button class="tile" data-action="buyBoost"><span aria-hidden="true">⚗</span>水草生长剂<small>3 星币 · 15 分钟双倍生长</small></button>';
+byId('shop-seed').innerHTML = seeds.map(({name,color}, i) => `<button class="tile" data-seed-buy="${i}"><span aria-hidden="true" style="color:${color}">✿</span>${name}<small>${seedPrice + i} 星币 · 一份</small></button>`).join('') + '<button class="tile" data-action="buyBoost"><span aria-hidden="true">⚗</span>水草生长剂<small>3 星币 · 15 分钟，覆盖增长 ×2、长高 ×5</small></button>';
 for (const [category,indices] of [['toy',[0,1,3]],['facility',[4,5]]]) {
  byId(`shop-${category}`).innerHTML = indices.map(i => `<button class="tile" data-toy-buy="${i}"><span aria-hidden="true">${toyIcons[i]}</span>${toys[i]}${i === 5 ? '<small>提供躲藏处，愉悦下降速度减 10%</small>' : ''}<small>${toyPrice} 星币</small></button>`).join('');
 }
@@ -295,17 +295,28 @@ byId('play-games').innerHTML = species.map(({toy}, i) => `<button class="tile" d
 
 function advance(returning = false) {
  const now = Date.now();
- const elapsed = Math.max(0,now - state.time) / 3600000;
- const hours = Math.min(24,Math.max(0,elapsed - (returning || elapsed > 0.1 ? 48 : 0)));
- const boostHours = Math.max(0, Math.min(now,state.boostUntil) - Math.max(state.time,now - hours * 3600000)) / 3600000;
+ const from = Math.min(state.time,now);
+ const offline = returning || now - from > 360000;
+ const safeUntil = offline ? from + 48 * 3600000 : from;
+ const end = Math.min(now,safeUntil + 24 * 3600000);
  state.time = now;
- if (!hours) return;
+ for (let cursor = from; cursor < end;) {
+  const next = Math.min(end,cursor + 900000,cursor < safeUntil ? safeUntil : end);
+  const boostFrom = state.boostUntil - 900000;
+  const boostHours = Math.max(0,Math.min(next,state.boostUntil) - Math.max(cursor,boostFrom)) / 3600000;
+  settleCare((next - cursor) / 3600000,boostHours,cursor < safeUntil);
+  cursor = next;
+ }
+}
+
+function settleCare(hours,boostHours,protectedFish) {
  state.clean = clamp(state.clean - hours * 5);
  const {heater,oxygen} = state.devices;
  state.temp = heater.on ? Math.min(35,state.temp + hours * heater.level * 2) : 18 + (state.temp - 18) * Math.exp(-hours / 3);
  const residents = state.fish.filter(fish => !fish.away).length;
  const oxygenRate = (oxygen.on ? oxygen.level * 0.9 : 0) - residents * 0.12 - (state.plants > 75 ? 0.3 : 0);
- state.dissolved = Math.max(0,Math.min(tankOxygenLimit(state.temp),state.dissolved + hours * oxygenRate));
+ const oxygenFloor = protectedFish ? Math.min(state.dissolved,3.2) : 0;
+ state.dissolved = Math.max(oxygenFloor,Math.min(tankOxygenLimit(state.temp),state.dissolved + hours * oxygenRate));
  if (state.plants > 0) {
   const previousCoverage = state.plants;
   let growth = 0;
@@ -319,18 +330,21 @@ function advance(returning = false) {
   }
   if (state.dissolved <= 3) growth -= hours * 3;
   state.plants = clamp(state.plants + growth);
-  for (const stem of state.stems) stem.maturity = clamp(stem.maturity + growth * 2);
+  const boostHeight = state.light >= 0 && state.dissolved > 3 ? 36 * boostHours : 0;
+  for (const stem of state.stems) stem.maturity = clamp(stem.maturity + growth * 2 + boostHeight);
   resizeStems(previousCoverage);
  }
  for (const [index,fish] of state.fish.entries()) {
   if (fish.away) continue;
-  fish.food = clamp(fish.food - hours * 10);
+  const foodFloor = protectedFish ? Math.min(fish.food,20) : 0;
+  fish.food = Math.max(foodFloor,clamp(fish.food - hours * 10));
   const plantPenalty = state.plants < 20 ? (index === 2 ? 0.3 : 0.1) : 0;
   const [low,high] = preferredTemp(index);
   const tempPenalty = state.temp < low || state.temp > high ? 0.25 : 0;
   const shelter = state.ownedToys.includes(5) ? 0.9 : 1;
-  fish.mood = clamp(fish.mood - hours * (state.clean < 35 ? 10 : 6) * (1 + plantPenalty + tempPenalty) * shelter);
-  if (state.dissolved <= 3 || fish.food <= 0 || fish.mood <= 0) {
+  const moodFloor = protectedFish ? Math.min(fish.mood,20) : 0;
+  fish.mood = Math.max(moodFloor,clamp(fish.mood - hours * (state.clean < 35 ? 10 : 6) * (1 + plantPenalty + tempPenalty) * shelter));
+  if (!protectedFish && (state.dissolved <= 3 || fish.food <= 0 || fish.mood <= 0)) {
    fish.away = true;
    fish.reason = state.dissolved <= 3 ? '缺氧' : fish.food <= 0 ? '太饿' : '心情低落';
   }
@@ -797,7 +811,8 @@ function render() {
   state.light < 0 ? '关灯中，水草暂停生长' : state.plants >= 100 ?
    (state.stems.some(stem => stem.maturity < 100) ? '覆盖已满，水草仍在长高' : '覆盖已满，水草已长成') :
    `水草生长 +${minutes ? 12 : 6}%/小时`;
- byId('water').textContent = [state.light < 0 ? '关灯' : `${lamp}灯`, growth, state.plants > 75 ? '水草过密，耗氧增加' : '', minutes ? `生长加速剩 ${minutes} 分钟` : ''].filter(Boolean).join(' · ');
+ const averageHeight = state.stems.length ? `水草平均成熟度 ${(state.stems.reduce((sum,stem) => sum + stem.maturity,0) / state.stems.length).toFixed(1)}%` : '';
+ byId('water').textContent = [state.light < 0 ? '关灯' : `${lamp}灯`, growth, averageHeight, state.plants > 75 ? '水草过密，耗氧增加' : '', minutes ? `生长加速剩 ${minutes} 分钟` : ''].filter(Boolean).join(' · ');
  byId('name').innerHTML = fishIcon(selected) + escapeHtml(fishName(selected));
  byId('bio').textContent = `${profile.kind} · 喜欢${profile.toy} · 爱吃${foods[selected + 1].name} · 偏好 ${preferredTemp(selected).join('–')} °C${fish.away ? ` · 离家原因：${fish.reason}` : ''}`;
  byId('stats').innerHTML = [['饱食', fish.food], ['愉悦', fish.mood]].map(([label,value]) => `<label class="meter">${label}<span>${Math.ceil(value)}%</span><progress max="100" value="${value}"></progress></label>`).join('');
@@ -874,11 +889,13 @@ const actions = {
  },
  boost() {
   if (!state.plants || state.light < 0) return '请先种植水草并开灯。';
+  if (state.dissolved <= 3) return '请先提高溶氧，再使用生长剂。';
+  if (state.stems.every(stem => stem.maturity >= 100)) return '水草已经长成，暂时不需要生长剂。';
   if (!state.boosts) return '没有生长剂，可以去商店购买。';
   if (state.boostUntil > Date.now()) return '生长剂仍在生效。';
   state.boosts--;
   state.boostUntil = Date.now() + 15 * 60000;
-  return '水草生长速度加倍，持续 15 分钟。';
+  return '生长剂已生效。15 分钟内，覆盖率加倍增长，幼株长高速率提高到 5 倍。';
  },
  feedAll() {
   const present = state.fish.map((fish,index) => ({...fish,index}))
@@ -1432,7 +1449,7 @@ function finishGame() {
 function refresh(returning = false) { if (!document.hidden) { advance(returning); save(); render(); } }
 document.addEventListener('visibilitychange', () => {
  if (!document.hidden) refresh(true);
- else save();
+ else { advance(); save(); }
 });
 refresh(true);
 setInterval(refresh, 15000);
