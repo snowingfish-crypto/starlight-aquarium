@@ -59,6 +59,7 @@ dialog::backdrop{background:#050911b8}.dialog-head{display:flex;justify-content:
 .tank-props svg[data-prop="1"]{opacity:.5}
 .tank-props svg[data-prop] :is(path,circle,rect,ellipse,polygon){pointer-events:visiblePainted}
 .tank-props svg[data-prop] [data-door]{pointer-events:none}
+#tank{touch-action:none}
 .fish-icon{display:inline-block;width:52px;height:auto;vertical-align:middle;flex:none}
 dialog{text-align:center;font-size:17px}dialog .dialog-head{position:relative;display:block;padding:0 76px}
 dialog .dialog-head button{position:absolute;right:0;top:0}dialog form,dialog .actions{justify-content:center}
@@ -69,7 +70,7 @@ dialog .dialog-head button{position:absolute;right:0;top:0}dialog form,dialog .a
 .plants{display:block}.plants i{position:absolute;bottom:0;transform:translateX(-50%) rotate(-15deg)}
 .plants i{transform-origin:50% 100%;rotate:var(--fish-bend,0deg);transition:rotate .32s ease-out;animation:plant-current var(--sway-time,5s) var(--sway-delay,0s) ease-in-out infinite alternate}
 @keyframes plant-current{from{transform:translateX(-50%) rotate(-21deg)}to{transform:translateX(-50%) rotate(-9deg)}}
-@media(prefers-reduced-motion:reduce){.plants i{animation:none;transition:none}}
+@media(prefers-reduced-motion:reduce){.plants i{animation-duration:10s;transition-duration:.7s}}
 .bubbles{position:absolute;left:12px;bottom:53px;pointer-events:none;z-index:115}
 .bubbles i{position:absolute;left:var(--x);bottom:0;width:var(--size);height:var(--size);border:1px solid #a5eaffbd;background:#8cd8ff24;border-radius:50%;animation:bubble var(--duration) var(--delay) infinite ease-out}
 .bubbles i::after{content:"";position:absolute;inset:-5px;border:1px dotted #c4f4ff;border-radius:50%;animation:burst var(--duration) var(--delay) infinite}
@@ -80,7 +81,7 @@ dialog .dialog-head button{position:absolute;right:0;top:0}dialog form,dialog .a
 #feed-form{display:block}#feed-total{margin:12px 0}.tank-food{position:relative}.tank-food summary{cursor:pointer}
 .tank-food[open] .tiles{position:absolute;z-index:130;min-width:290px;background:#162538;padding:8px;border-radius:10px}
 @keyframes burst{0%,78%,100%{opacity:0}83%{opacity:1}94%{opacity:0}}
-@media(prefers-reduced-motion:reduce){.bubbles{display:none}}
+@media(prefers-reduced-motion:reduce){.bubbles i,.bubbles i::after{animation-duration:9s}}
 .bite{position:absolute;z-index:115;pointer-events:none;animation:bite 1.7s ease-out both}
 @keyframes bite{from{opacity:1;transform:translate(-50%,-22px)}70%{opacity:1}to{opacity:0;transform:translate(-50%,14px)}}
 button{font:inherit;color:inherit;background:#223750;border:1px solid #48647e;border-radius:9px;padding:8px 12px;cursor:pointer}
@@ -412,9 +413,6 @@ function knockGlass(event) {
   }
  } catch { /* The ripple still works if audio is unavailable. */ }
 }
-byId('tank').addEventListener('pointerdown', event => {
- if (event.button === 0 && !event.target.closest('.device,[data-prop]')) knockGlass(event);
-});
 function swim(now) {
  requestAnimationFrame(swim);
  const reacting = knock && now - knock.start < 2000;
@@ -678,18 +676,20 @@ function sinkingDistance(seconds) {
  const terminal = 82;
  return terminal * (seconds - (1 - Math.exp(-drag * seconds)) / drag);
 }
-propLayer.addEventListener('pointerdown', event => {
- const prop = event.target.closest('[data-prop]');
- if (!prop || event.button !== 0 || facilityDrag) return;
+byId('tank').addEventListener('pointerdown', event => {
+ if (event.button > 0 || facilityDrag || event.target.closest('.device')) return;
+ const stack = document.elementsFromPoint?.(event.clientX,event.clientY) ?? [event.target];
+ const prop = stack.map(element => element.closest('[data-prop]')).find(element => element && propLayer.contains(element));
+ if (!prop) { knockGlass(event); return; }
  const tank = byId('tank').getBoundingClientRect();
  const box = prop.getBoundingClientRect();
  const id = Number(prop.dataset.prop);
  facilityDrag = {id,prop,pointer:event.pointerId,tank,dx:event.clientX - box.left - box.width / 2,
   dy:event.clientY - box.bottom,x:(box.left + box.width / 2 - tank.left) / tank.width * 100,lift:Math.max(0,tank.bottom - 24 - box.bottom)};
- propLayer.setPointerCapture(event.pointerId);
+ try { propLayer.setPointerCapture?.(event.pointerId); } catch { /* Window listeners also handle uncaptured pointers. */ }
  event.preventDefault();
 });
-propLayer.addEventListener('pointermove', event => {
+window.addEventListener('pointermove', event => {
  if (facilityDrag?.pointer !== event.pointerId) return;
  const {prop,tank,dx,dy} = facilityDrag;
  const margin = Math.min(49,prop.getBoundingClientRect().width / tank.width * 50);
@@ -706,14 +706,11 @@ function releaseFacility(event) {
  renderInventory();
  save();
  const prop = propLayer.querySelector(`[data-prop="${id}"]`);
- if (id < 4 && !reducedMotion.matches) {
+ if (id < 4) {
   toyMotion.set(id,{x:x * byId('tank').clientWidth / 100,lift,depth:toyMotion.get(id)?.depth,next:performance.now() + 7000});
   return;
  }
- if (!prop || reducedMotion.matches) {
-  prop?.style.setProperty('--prop-y','0px');
-  return;
- }
+ if (!prop) return;
  const start = performance.now();
  function sink(now) {
   if (!prop.isConnected || facilityDrag?.id === id) return;
@@ -732,7 +729,7 @@ function releaseFacility(event) {
  prop.style.setProperty('--prop-y',`${-lift}px`);
  requestAnimationFrame(sink);
 }
-for (const event of ['pointerup','pointercancel','lostpointercapture']) propLayer.addEventListener(event,releaseFacility);
+for (const event of ['pointerup','pointercancel','lostpointercapture']) window.addEventListener(event,releaseFacility);
 
 function render() {
  renderInventory();
