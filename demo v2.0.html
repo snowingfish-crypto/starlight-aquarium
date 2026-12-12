@@ -150,7 +150,7 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
    <div class="gauge-actions cleaning-actions"><button data-action="clean">清理鱼缸</button></div>
   </div>
   <p class="info muted" id="water"></p>
-  <p id="status" role="status">选一条鱼，看看它喜欢什么。</p>
+  <p id="status" role="status">正在启动鱼缸。如果这行一直显示，请下载 HTML 后用浏览器打开。</p>
   <details id="feed-results" hidden><summary id="feed-results-title"></summary><ul id="feed-results-items" class="results"></ul></details>
   <section id="feed-panel" class="inline-feed" aria-labelledby="feed-title" hidden>
    <header><h2 id="feed-title" tabindex="-1"></h2><button id="close-feed">关闭</button></header>
@@ -377,7 +377,7 @@ function fishIcon(index) {
  return `<svg class="fish-icon" style="color:${species[index].color}" viewBox="0 0 100 58" aria-hidden="true"><path fill="currentColor" d="M30 27 5 10Q0 29 5 48L30 32Z"/><path fill="currentColor" d="M18 29Q44 -3 76 15Q98 25 94 33Q68 61 30 42Z"/><path fill="#ffffff55" d="M44 30Q60 24 69 34L51 42Z"/><circle cx="79" cy="26" r="4" fill="#102034"/><circle cx="80" cy="25" r="1" fill="white"/></svg>`;
 }
 
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)') ?? {matches:false};
 const positions = new Map();
 let knock;
 let audio;
@@ -418,7 +418,7 @@ byId('tank').addEventListener('pointerdown', event => {
 function swim(now) {
  requestAnimationFrame(swim);
  const reacting = knock && now - knock.start < 2000;
- if (!reducedMotion.matches) {
+ if (!document.hidden) {
   const tank = byId('tank');
   const ball = reacting ? null : bubbleBallTarget(now,tank);
   const door = state.ownedToys.includes(4) && !reacting ? byId('tank-props').querySelector('[data-door]') : null;
@@ -426,7 +426,7 @@ function swim(now) {
   const tankRect = opening && tank.getBoundingClientRect();
   for (const button of byId('swimmers').children) {
    const index = Number(button.dataset.fish);
-   const period = 2100 + index * 290;
+   const period = (2100 + index * 290) * (reducedMotion.matches ? 1.6 : 1);
    const oxygenSpeed = state.dissolved > 7.5 ? 1.25 : 1;
    const previous = positions.get(index);
    const elapsed = previous ? Math.max(0,Math.min(50,now - previous.time)) : 0;
@@ -1452,6 +1452,7 @@ document.addEventListener('visibilitychange', () => {
  else { advance(); save(); }
 });
 refresh(true);
+byId('status').textContent = '选一条鱼，看看它喜欢什么。';
 setInterval(refresh, 15000);
 requestAnimationFrame(swim);
 </script>
