@@ -51,6 +51,9 @@ dialog::backdrop{background:#050911b8}.dialog-head{display:flex;justify-content:
 .airline{position:absolute;inset:0 auto 40px 0;width:56px;height:calc(100% - 40px);pointer-events:none;z-index:2}
 .device .power{fill:#647488}.device[aria-pressed=true] .power{fill:#90ffe0}
 .tank-props{position:absolute;inset:0;pointer-events:none}
+.shrimp{position:absolute;width:39px;overflow:visible;z-index:84;pointer-events:none;transform:translate(-50%,-50%) scale(var(--shrimp-scale,1))}
+.shrimp.shell{color:white;opacity:.5;z-index:72}
+.shrimp-shop-icon{width:46px;height:32px}
 .tank-props svg{width:66px;height:66px;filter:drop-shadow(0 3px 4px #081427);pointer-events:auto;cursor:grab;touch-action:none}
 .tank-props svg{position:absolute;left:var(--prop-x);bottom:24px;transform:translate(-50%,var(--prop-y,0px))}
 .tank-props .facility{width:clamp(170px,29vw,215px);height:auto;opacity:.88;pointer-events:auto;cursor:grab;touch-action:none}
@@ -135,7 +138,7 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
     <button id="open-play"><span aria-hidden="true">🎮</span> 一起玩</button>
    </div>
   </div>
-  <div class="tank" id="tank"><div class="sand" id="sand"></div><div id="swimmers"></div><div class="plants" id="plants" aria-hidden="true"></div><div id="tank-props" class="tank-props"></div>
+  <div class="tank" id="tank"><div class="sand" id="sand"></div><div id="swimmers"></div><div class="plants" id="plants" aria-hidden="true"></div><div id="tank-props" class="tank-props"></div><div id="shrimp-layer" aria-hidden="true"></div>
    <svg class="airline" viewBox="0 0 56 300" preserveAspectRatio="none" aria-hidden="true"><path d="M12 -5v252q0 25 25 25h11v28" fill="none" stroke="#bdeeff" stroke-opacity=".33" stroke-width="5"/><path d="M12 -5v252q0 25 25 25h11v28" fill="none" stroke="#587e92" stroke-opacity=".35" stroke-width="2"/></svg>
    <button class="device" data-action="oxygen" id="oxygen" title="增氧泵"><svg viewBox="0 0 56 48" aria-hidden="true"><path d="M6 22V12q0-6 6-6h33v24" fill="none" stroke="#86bfd9" stroke-width="3"/><rect x="5" y="24" width="46" height="19" rx="7" fill="#527e96" stroke="#a6d5e6"/><path d="M15 31h16m-16 5h16" stroke="#c7e8f1" stroke-width="2"/><circle class="power" cx="42" cy="34" r="3"/><g fill="none" stroke="#a4e9ff"><circle cx="24" cy="15" r="4"/><circle cx="34" cy="20" r="2.5"/><circle cx="30" cy="7" r="2"/></g></svg></button>
    <button class="device heater" data-action="heater" id="heater" title="密封潜水加热棒"><svg viewBox="0 0 56 48" aria-hidden="true"><path d="M29 10V4h16" fill="none" stroke="#86a4ba" stroke-width="3"/><circle cx="14" cy="17" r="6" fill="#738aa3" opacity=".6"/><circle cx="14" cy="35" r="6" fill="#738aa3" opacity=".6"/><rect x="18" y="8" width="20" height="37" rx="8" fill="#476179" fill-opacity=".6" stroke="#b5e1e9" stroke-width="2"/><path d="M19 14h18M19 39h18" stroke="#344658" stroke-width="3"/><path d="m27 20 5 4-7 4 7 4-7 4" fill="none" stroke="#ff986d" stroke-width="2"/><circle class="power" cx="28" cy="16" r="2.5"/></svg></button>
@@ -176,11 +179,13 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
 <dialog id="shop-dialog" aria-labelledby="shop-title">
  <div class="dialog-head"><h2 id="shop-title">商店</h2><button data-close>关闭</button></div>
  <p id="credits" class="muted"></p>
- <div class="actions"><button data-category="food" aria-pressed="true">食物</button><button data-category="seed" aria-pressed="false">水草种子</button><button data-category="toy" aria-pressed="false">玩具</button><button data-category="facility" aria-pressed="false">设施</button><button data-category="appliance" aria-pressed="false">电器</button></div>
+ <div class="actions"><button data-category="food" aria-pressed="true">食物</button><button data-category="seed" aria-pressed="false">水草种子</button><button data-category="toy" aria-pressed="false">玩具</button><button data-category="facility" aria-pressed="false">设施</button><button data-category="appliance" aria-pressed="false">电器</button><button data-category="shrimp" aria-pressed="false">水晶虾</button></div>
  <div id="shop-food" class="tiles"></div>
  <div id="shop-seed" class="tiles" hidden></div>
  <div id="shop-toy" class="tiles" hidden></div>
  <div id="shop-facility" class="tiles" hidden></div>
+
+ <div id="shop-shrimp" class="tiles" hidden></div>
  <div id="shop-appliance" class="tiles" hidden><button class="tile" data-upgrade="oxygen"><span aria-hidden="true">🫧</span>升级增氧泵<small></small></button><button class="tile" data-upgrade="heater"><span aria-hidden="true">🌡</span>升级加热器<small></small></button></div>
  <p id="shop-status" class="info" role="status"></p>
 </dialog>
@@ -230,7 +235,7 @@ const lights = [
  ['绿','#3e9d71','#214438'], ['蓝','#2a6384','#173457'], ['靛','#555eb0','#272959'], ['紫','#77529c','#36234f'], ['白','#d9e5ec','#526177']
 ];
 const foods = [
- {name:'通用颗粒', price:0}, {name:'红虫', price:3}, {name:'丰年虾', price:3},
+ {name:'通用颗粒', price:1}, {name:'红虫', price:3}, {name:'丰年虾', price:3},
  {name:'海藻片', price:3}, {name:'水蚤', price:3}, {name:'虾肉粒', price:3}
 ];
 const foodIcons = ['🥣','🪱','🦐','🌿','💧','🍤'];
@@ -260,9 +265,18 @@ const fishName = index => state.fish[index].name || species[index].name;
 const escapeHtml = name => name.replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 let selected = 0;
 let storageWorks = true;
+const shrimpKinds = [
+ {name:'鲜红水晶虾',color:'#ff394d'}, {name:'亮黄水晶虾',color:'#ffd63f'}, {name:'深蓝水晶虾',color:'#294bcc'}
+];
+const shrimpLimit = 3;
+const shrimpPrice = 5;
+function shrimpIcon(className,color) {
+ return `<svg class="${className}" style="color:${color}" viewBox="0 0 52 32" aria-hidden="true"><path d="M11 12Q22 4 37 12q9 7 1 13l-13 3 8-7Q17 24 11 12Z" fill="currentColor" stroke="#ffeed8" stroke-width="1.2"/><path d="m35 24 12 3-6-8m-28-7L2 4m13 8L3 13m15 5-5 10m12-8-4 10m11-10-2 8m-9-17 3 8m5-9 4 9" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="15" cy="13" r="2" fill="#0b1822"/></svg>`;
+}
+
 function freshState() {
  return {fish:species.map(() => ({food:85, mood:85, away:false})), clean:80, plants:0,
-  stems:[], seedStock:[0,0], ownedToys:[], facilityX:{}, darkHours:0, boostUntil:0, boosts:0,
+  stems:[], seedStock:[0,0], ownedToys:[], storedFacilities:[], shrimp:[], facilityX:{}, darkHours:0, boostUntil:0, boosts:0,
   temp:20, dissolved:8, devices:{oxygen:{on:false,level:1},heater:{on:false,level:1}},
   light:4, stock:foods.map((_, index) => index === 0 ? 5 : 0), credits:18, foodChoice:0, time:Date.now()};
 }
@@ -282,11 +296,14 @@ for (const stem of state.stems) stem.maturity ??= clamp((state.plants - 12.5) / 
 for (const stem of state.stems) stem.position ??= 6 + stem.slot * 12;
 state.seedStock ??= [0,0];
 state.ownedToys ??= [];
+state.storedFacilities ??= [];
+state.shrimp ??= [];
 state.facilityX ??= {};
 const lampHues = [0,28,52,147,206,235,278];
 byId('light').innerHTML = lights.map(([name], i) => `<button class="swatch" data-light="${i}" title="${name}灯" aria-label="${name}灯" style="--swatch:${name === '白' ? '#edf4f8' : `hsl(${lampHues[i]} 70% 47%)`}"></button>`).join('') + '<button class="swatch" data-light="-1" aria-label="关灯" title="关灯" style="--swatch:#273343">／</button>';
 byId('fish-name').value = fishName(selected);
 byId('shop-food').innerHTML = foods.map(({name,price}, i) => `<button class="tile" data-buy="${i}"><span aria-hidden="true">${foodIcons[i]}</span>${name}<small>${price} 星币 · 一份</small></button>`).join('');
+byId('shop-shrimp').innerHTML = shrimpKinds.map(({name,color},i) => `<button class="tile" data-buy-shrimp="${i}">${shrimpIcon('shrimp-shop-icon',color)}${name}<small></small></button>`).join('');
 byId('shop-seed').innerHTML = seeds.map(({name,color}, i) => `<button class="tile" data-seed-buy="${i}"><span aria-hidden="true" style="color:${color}">✿</span>${name}<small>${seedPrice + i} 星币 · 一份</small></button>`).join('') + '<button class="tile" data-action="buyBoost"><span aria-hidden="true">⚗</span>水草生长剂<small>3 星币 · 15 分钟，覆盖增长 ×2、长高 ×5</small></button>';
 for (const [category,indices] of [['toy',[0,1,3]],['facility',[4,5]]]) {
  byId(`shop-${category}`).innerHTML = indices.map(i => `<button class="tile" data-toy-buy="${i}"><span aria-hidden="true">${toyIcons[i]}</span>${toys[i]}${i === 5 ? '<small>提供躲藏处，愉悦下降速度减 10%</small>' : ''}<small>${toyPrice} 星币</small></button>`).join('');
@@ -311,6 +328,14 @@ function advance(returning = false) {
 }
 
 function settleCare(hours,boostHours,protectedFish) {
+ for (const shrimp of state.shrimp) {
+  shrimp.size = Math.min(1.25,shrimp.size + hours * .0125);
+  shrimp.untilMolt -= hours;
+  if (shrimp.untilMolt <= 0) {
+   shrimp.shell = {x:shrimp.x ?? .5,y:shrimp.y ?? .9};
+   shrimp.untilMolt = 4 + Math.random() * 8;
+  }
+ }
  state.clean = clamp(state.clean - hours * 5);
  const {heater,oxygen} = state.devices;
  state.temp = heater.on ? Math.min(35,state.temp + hours * heater.level * 2) : 18 + (state.temp - 18) * Math.exp(-hours / 3);
@@ -342,7 +367,7 @@ function settleCare(hours,boostHours,protectedFish) {
   const plantPenalty = state.plants < 20 ? (index === 2 ? 0.3 : 0.1) : 0;
   const [low,high] = preferredTemp(index);
   const tempPenalty = state.temp < low || state.temp > high ? 0.25 : 0;
-  const shelter = state.ownedToys.includes(5) ? 0.9 : 1;
+  const shelter = facilityPlaced(5) ? 0.9 : 1;
   const moodFloor = protectedFish ? Math.min(fish.mood,20) : 0;
   fish.mood = Math.max(moodFloor,clamp(fish.mood - hours * (state.clean < 35 ? 10 : 6) * (1 + plantPenalty + tempPenalty) * shelter));
   if (!protectedFish && (state.dissolved <= 3 || fish.food <= 0 || fish.mood <= 0)) {
@@ -419,7 +444,7 @@ function swim(now) {
  if (!document.hidden) {
   const tank = byId('tank');
   const ball = reacting ? null : bubbleBallTarget(now,tank);
-  const door = state.ownedToys.includes(4) && !reacting ? byId('tank-props').querySelector('[data-door]') : null;
+  const door = facilityPlaced(4) && !reacting ? byId('tank-props').querySelector('[data-door]') : null;
   const opening = door?.getBoundingClientRect();
   const tankRect = opening && tank.getBoundingClientRect();
   for (const button of byId('swimmers').children) {
@@ -497,6 +522,7 @@ function swim(now) {
    button.firstElementChild.style.transform = `scaleX(${direction})`;
   }
   moveToys(now,tank);
+  moveShrimp(now,tank);
   swayPlants(tank);
  }
 }
@@ -518,6 +544,63 @@ function swayPlants(tank) {
  }
 }
 
+function facilityPlaced(index) {
+ return state.ownedToys.includes(index) && !state.storedFacilities.includes(index);
+}
+
+function renderShrimp() {
+ const layer = byId('shrimp-layer');
+ const kinds = state.shrimp.map(shrimp => shrimp.kind).join(',');
+ if (layer.dataset.kinds !== kinds) {
+  layer.innerHTML = state.shrimp.map(shrimp => shrimpIcon('shrimp',shrimpKinds[shrimp.kind].color) + shrimpIcon('shrimp shell','#fff')).join('');
+  layer.dataset.kinds = kinds;
+ }
+ state.shrimp.forEach(paintShrimp);
+}
+
+function paintShrimp(shrimp,index) {
+ const layer = byId('shrimp-layer');
+ const body = layer.children[index * 2];
+ const shell = layer.children[index * 2 + 1];
+ body.style.left = `${(shrimp.x ?? .25 + index * .22) * 100}%`;
+ body.style.top = `${(shrimp.y ?? .91) * 100}%`;
+ body.style.setProperty('--shrimp-scale',shrimp.size);
+ shell.hidden = !shrimp.shell;
+ if (shrimp.shell) {
+  shell.style.left = `${shrimp.shell.x * 100}%`;
+  shell.style.top = `${shrimp.shell.y * 100}%`;
+  shell.style.setProperty('--shrimp-scale',shrimp.size);
+ }
+}
+
+function moveShrimp(now,tank) {
+ let ateShell = false;
+ for (const [index,shrimp] of state.shrimp.entries()) {
+  const time = now / 1000 + index * 9;
+  const phase = time % 30;
+  const stem = state.stems[(Math.floor(time / 30) + index) % state.stems.length];
+  const climbing = stem && phase < 18;
+  const x = climbing ? stem.position / 100 + .018 * Math.sin(time) : .5 + .38 * Math.sin(time / 4);
+  const plantHeight = climbing ? (22 + stem.maturity * 1.3) / tank.clientHeight : 0;
+  const y = climbing ? .94 - plantHeight * (.45 + .4 * Math.sin(time / 2)) : phase < 24 ? .65 + .14 * Math.cos(time / 2) : .92;
+  shrimp.x = (shrimp.x ?? x) + (x - (shrimp.x ?? x)) * .028;
+  shrimp.y = (shrimp.y ?? y) + (y - (shrimp.y ?? y)) * .028;
+  if (shrimp.shell) {
+   for (const [fish,position] of positions) {
+    const resident = state.fish[fish];
+    if (resident.away || resident.food >= 100) continue;
+    if (Math.hypot(position.x + 43 - shrimp.shell.x * tank.clientWidth,position.y + 25 - shrimp.shell.y * tank.clientHeight) > 40) continue;
+    resident.food = clamp(resident.food + 8);
+    shrimp.shell = undefined;
+    ateShell = true;
+    break;
+   }
+  }
+  paintShrimp(shrimp,index);
+ }
+ if (ateShell) save();
+}
+
 function renderInventory() {
  const tile = (icon,name,count,attribute) => `<button class="tile" ${attribute}><span aria-hidden="true">${icon}</span>${name}<small>拥有 ${count}</small></button>`;
  const bag = byId('bag-items');
@@ -525,7 +608,7 @@ function renderInventory() {
   ...foods.map(({name},i) => tile(foodIcons[i],name,state.stock[i],`data-bag-food="${i}"`)),
   ...seeds.map(({name},i) => tile('🌱',name,state.seedStock[i],`data-bag-seed="${i}"`)),
   tile('⚗','水草生长剂',state.boosts,'data-action="boost"'),
-  ...toys.flatMap((name,i) => name ? [tile(toyIcons[i],name,Number(state.ownedToys.includes(i)),`data-bag-toy="${i}"`)] : []),
+  ...toys.flatMap((name,i) => name ? [tile(toyIcons[i],i >= 4 && state.ownedToys.includes(i) ? `${name} · ${facilityPlaced(i) ? '收起' : '摆出'}` : name,Number(state.ownedToys.includes(i)),`data-bag-toy="${i}"`)] : []),
   ...Object.entries(deviceNames).map(([id,name]) => tile(id === 'oxygen' ? '🫧' : '🌡',name,1,`data-action="${id}" aria-pressed="${state.devices[id].on}"`))
  ].join('');
  if (bag.dataset.content !== content) {
@@ -535,7 +618,7 @@ function renderInventory() {
   if (focused >= 0) bag.children[focused]?.focus();
  }
  const props = byId('tank-props');
- const visible = [4,0,1,3,5].filter(i => state.ownedToys.includes(i)).map(i =>
+ const visible = [4,0,1,3,5].filter(i => facilityPlaced(i)).map(i =>
   `<svg class="${i >= 4 ? 'facility' : ''}" data-prop="${i}" style="--prop-x:${state.facilityX[i] ?? [0,46,0,57,28,72][i]}%;z-index:${layerAt(propDepth[i])}" viewBox="${i >= 4 ? '3 7 42 36' : '0 0 48 48'}" role="img" aria-label="${toys[i]}"><title>${toys[i]}</title>${propShapes[i]}</svg>`).join('');
  if (!facilityDrag && props.dataset.content !== visible) {
   props.innerHTML = visible;
@@ -732,6 +815,7 @@ function releaseFacility(event) {
 for (const event of ['pointerup','pointercancel','lostpointercapture']) window.addEventListener(event,releaseFacility);
 
 function render() {
+ renderShrimp();
  renderInventory();
  const fish = state.fish[selected];
  const profile = species[selected];
@@ -781,6 +865,10 @@ function render() {
  for (const button of [...byId('shop-toy').children,...byId('shop-facility').children]) {
   button.disabled = state.ownedToys.includes(Number(button.dataset.toyBuy));
   button.lastElementChild.textContent = button.disabled ? '已拥有' : `${toyPrice} 星币`;
+ }
+ for (const button of byId('shop-shrimp').children) {
+  button.disabled = state.shrimp.length >= shrimpLimit;
+  button.lastElementChild.textContent = `${shrimpPrice} 星币 · ${state.shrimp.length}/${shrimpLimit} 只`;
  }
  const gauges = [
   ['temp','温度',`${state.temp.toFixed(1)} °C`,state.temp,35,'#ff8585'],
@@ -978,6 +1066,7 @@ function buyToy(index) {
 
 function gameRequirement(game) {
  if (toys[game] === null) return state.plants > 0 ? '' : '需要先种植水草';
+ if (state.storedFacilities.includes(game)) return `请从背包摆出${toys[game]}`;
  return state.ownedToys.includes(game) ? '' : `需要购买${toys[game]}`;
 }
 
@@ -1113,11 +1202,20 @@ document.addEventListener('click', event => {
  if (button.hasAttribute('data-close')) {
   button.closest('dialog').close();
  } else if (button.dataset.category) {
-  for (const category of ['food','seed','toy','facility','appliance']) byId(`shop-${category}`).hidden = button.dataset.category !== category;
+  for (const category of ['food','seed','toy','facility','appliance','shrimp']) byId(`shop-${category}`).hidden = button.dataset.category !== category;
   for (const tab of byId('shop-dialog').querySelectorAll('[data-category]')) tab.setAttribute('aria-pressed', tab === button);
   byId('shop-status').textContent = '';
  } else if (button.dataset.buy !== undefined) {
   byId('shop-status').textContent = buy(Number(button.dataset.buy));
+ } else if (button.dataset.buyShrimp !== undefined) {
+  const index = Number(button.dataset.buyShrimp);
+  if (state.shrimp.length >= shrimpLimit) byId('shop-status').textContent = '鱼缸最多养 3 只水晶虾。';
+  else if (state.credits < shrimpPrice) byId('shop-status').textContent = '星币不足。';
+  else {
+   state.credits -= shrimpPrice;
+   state.shrimp.push({kind:index,size:1,untilMolt:4 + Math.random() * 8});
+   byId('shop-status').textContent = `已购入${shrimpKinds[index].name}。`;
+  }
  } else if (button.dataset.seedBuy !== undefined) {
   byId('shop-status').textContent = buySeed(Number(button.dataset.seedBuy));
  } else if (button.dataset.toyBuy !== undefined) {
@@ -1155,7 +1253,14 @@ document.addEventListener('click', event => {
   } else byId('plant-status').textContent = message;
  } else if (button.dataset.bagToy !== undefined) {
   const index = Number(button.dataset.bagToy);
-  byId('bag-status').textContent = state.ownedToys.includes(index) ? `${toys[index]}已放在缸里，可在「一起玩」中使用。` : `可以到商店购买${toys[index]}。`;
+  if (index >= 4 && state.ownedToys.includes(index)) {
+   const stored = state.storedFacilities.indexOf(index);
+   if (stored < 0) state.storedFacilities.push(index);
+   else state.storedFacilities.splice(stored,1);
+   byId('bag-status').textContent = stored < 0 ? `已收起${toys[index]}。` : `已摆出${toys[index]}。`;
+  } else {
+   byId('bag-status').textContent = state.ownedToys.includes(index) ? `${toys[index]}已放在缸里，可在「一起玩」中使用。` : `可以到商店购买${toys[index]}。`;
+  }
  } else if (button.dataset.fish !== undefined) {
   selected = Number(button.dataset.fish);
   byId('fish-name').value = fishName(selected);
@@ -1436,7 +1541,7 @@ function finishGame() {
  gameDialog.close();
  const goal = gameGoal(game);
  const title = game.progress >= goal ? '完成' : `时间到 · ${game.progress}/${goal}`;
- if (game.progress >= goal) state.credits++;
+ if (game.progress >= goal) state.credits += game.actors.length;
  const rows = play(game.actors.map(actor => actor.index),game.activity,game.kind === 0 || game.kind === 2 ? game.completedBy : game.progress / goal);
  showResults(`${species[game.activity].toy} · ${title}`,rows);
  save();
