@@ -268,7 +268,7 @@ let storageWorks = true;
 const shrimpKinds = [
  {name:'鲜红水晶虾',color:'#ff394d'}, {name:'亮黄水晶虾',color:'#ffd63f'}, {name:'深蓝水晶虾',color:'#294bcc'}
 ];
-const shrimpLimit = 3;
+const visibleShrimpLimit = 3;
 const shrimpPrice = 5;
 function shrimpIcon(className,color) {
  return `<svg class="${className}" style="color:${color}" viewBox="0 0 52 32" aria-hidden="true"><path d="M11 12Q22 4 37 12q9 7 1 13l-13 3 8-7Q17 24 11 12Z" fill="currentColor" stroke="#ffeed8" stroke-width="1.2"/><path d="m35 24 12 3-6-8m-28-7L2 4m13 8L3 13m15 5-5 10m12-8-4 10m11-10-2 8m-9-17 3 8m5-9 4 9" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="15" cy="13" r="2" fill="#0b1822"/></svg>`;
@@ -298,6 +298,7 @@ state.seedStock ??= [0,0];
 state.ownedToys ??= [];
 state.storedFacilities ??= [];
 state.shrimp ??= [];
+state.shrimp.forEach((shrimp,index) => { shrimp.visible ??= index < visibleShrimpLimit; });
 state.facilityX ??= {};
 const lampHues = [0,28,52,147,206,235,278];
 byId('light').innerHTML = lights.map(([name], i) => `<button class="swatch" data-light="${i}" title="${name}灯" aria-label="${name}灯" style="--swatch:${name === '白' ? '#edf4f8' : `hsl(${lampHues[i]} 70% 47%)`}"></button>`).join('') + '<button class="swatch" data-light="-1" aria-label="关灯" title="关灯" style="--swatch:#273343">／</button>';
@@ -550,12 +551,13 @@ function facilityPlaced(index) {
 
 function renderShrimp() {
  const layer = byId('shrimp-layer');
- const kinds = state.shrimp.map(shrimp => shrimp.kind).join(',');
+ const visible = state.shrimp.filter(shrimp => shrimp.visible);
+ const kinds = visible.map(shrimp => shrimp.kind).join(',');
  if (layer.dataset.kinds !== kinds) {
-  layer.innerHTML = state.shrimp.map(shrimp => shrimpIcon('shrimp',shrimpKinds[shrimp.kind].color) + shrimpIcon('shrimp shell','#fff')).join('');
+  layer.innerHTML = visible.map(shrimp => shrimpIcon('shrimp',shrimpKinds[shrimp.kind].color) + shrimpIcon('shrimp shell','#fff')).join('');
   layer.dataset.kinds = kinds;
  }
- state.shrimp.forEach(paintShrimp);
+ visible.forEach(paintShrimp);
 }
 
 function paintShrimp(shrimp,index) {
@@ -573,18 +575,30 @@ function paintShrimp(shrimp,index) {
  }
 }
 
+const shrimpSwimTimes = new WeakMap();
 function moveShrimp(now,tank) {
+ const {clientWidth:width,clientHeight:height} = tank;
+ if (!width || !height) return;
+ const maxSpeed = Math.hypot(.47 * Math.max(0,width - 85),.221 * Math.max(0,height - 50)) / 4.2;
  let ateShell = false;
- for (const [index,shrimp] of state.shrimp.entries()) {
-  const time = now / 1000 + index * 9;
-  const phase = time % 30;
-  const stem = state.stems[(Math.floor(time / 30) + index) % state.stems.length];
-  const climbing = stem && phase < 18;
-  const x = climbing ? stem.position / 100 + .018 * Math.sin(time) : .5 + .38 * Math.sin(time / 4);
-  const plantHeight = climbing ? (22 + stem.maturity * 1.3) / tank.clientHeight : 0;
-  const y = climbing ? .94 - plantHeight * (.45 + .4 * Math.sin(time / 2)) : phase < 24 ? .65 + .14 * Math.cos(time / 2) : .92;
-  shrimp.x = (shrimp.x ?? x) + (x - (shrimp.x ?? x)) * .028;
-  shrimp.y = (shrimp.y ?? y) + (y - (shrimp.y ?? y)) * .028;
+ for (const [index,shrimp] of state.shrimp.filter(shrimp => shrimp.visible).entries()) {
+  const elapsed = Math.min(50,Math.max(0,now - (shrimpSwimTimes.get(shrimp) ?? now))) / 1000;
+  shrimpSwimTimes.set(shrimp,now);
+  const time = now / 1000 + index * 7;
+  const phase = time % 95;
+  const stem = state.stems[(Math.floor(time / 95) + index) % state.stems.length];
+  const climbing = stem && phase < 72;
+  const x = climbing ? stem.position / 100 + .012 * Math.sin(time / 3) : .5 + .37 * Math.sin(time / 9);
+  const plantHeight = climbing ? (22 + stem.maturity * 1.3) / height : 0;
+  const y = climbing ? .94 - plantHeight * (.45 - .4 * Math.cos(phase / 4)) : phase < 83 ? .68 + .12 * Math.cos(time / 4) : .92;
+  shrimp.x ??= .25 + index * .22;
+  shrimp.y ??= .91;
+  const dx = x - shrimp.x;
+  const dy = y - shrimp.y;
+  const distance = Math.hypot(dx * width,dy * height);
+  const step = Math.min(1,elapsed * maxSpeed * (climbing ? .42 : 1) / (distance || 1),elapsed * 2);
+  shrimp.x += dx * step;
+  shrimp.y += dy * step;
   if (shrimp.shell) {
    for (const [fish,position] of positions) {
     const resident = state.fish[fish];
@@ -607,6 +621,7 @@ function renderInventory() {
  const content = [
   ...foods.map(({name},i) => tile(foodIcons[i],name,state.stock[i],`data-bag-food="${i}"`)),
   ...seeds.map(({name},i) => tile('🌱',name,state.seedStock[i],`data-bag-seed="${i}"`)),
+  ...state.shrimp.map((shrimp,i) => `<button class="tile" data-bag-shrimp="${i}">${shrimpIcon('shrimp-shop-icon',shrimpKinds[shrimp.kind].color)}${shrimpKinds[shrimp.kind].name} #${i + 1}<small>${shrimp.visible ? '隐藏' : '显示'}</small></button>`),
   tile('⚗','水草生长剂',state.boosts,'data-action="boost"'),
   ...toys.flatMap((name,i) => name ? [tile(toyIcons[i],i >= 4 && state.ownedToys.includes(i) ? `${name} · ${facilityPlaced(i) ? '收起' : '摆出'}` : name,Number(state.ownedToys.includes(i)),`data-bag-toy="${i}"`)] : []),
   ...Object.entries(deviceNames).map(([id,name]) => tile(id === 'oxygen' ? '🫧' : '🌡',name,1,`data-action="${id}" aria-pressed="${state.devices[id].on}"`))
@@ -867,8 +882,8 @@ function render() {
   button.lastElementChild.textContent = button.disabled ? '已拥有' : `${toyPrice} 星币`;
  }
  for (const button of byId('shop-shrimp').children) {
-  button.disabled = state.shrimp.length >= shrimpLimit;
-  button.lastElementChild.textContent = `${shrimpPrice} 星币 · ${state.shrimp.length}/${shrimpLimit} 只`;
+  button.disabled = state.credits < shrimpPrice;
+  button.lastElementChild.textContent = `${shrimpPrice} 星币 · 缸内 ${state.shrimp.filter(shrimp => shrimp.visible).length}/${visibleShrimpLimit}`;
  }
  const gauges = [
   ['temp','温度',`${state.temp.toFixed(1)} °C`,state.temp,35,'#ff8585'],
@@ -1209,12 +1224,12 @@ document.addEventListener('click', event => {
   byId('shop-status').textContent = buy(Number(button.dataset.buy));
  } else if (button.dataset.buyShrimp !== undefined) {
   const index = Number(button.dataset.buyShrimp);
-  if (state.shrimp.length >= shrimpLimit) byId('shop-status').textContent = '鱼缸最多养 3 只水晶虾。';
-  else if (state.credits < shrimpPrice) byId('shop-status').textContent = '星币不足。';
+  if (state.credits < shrimpPrice) byId('shop-status').textContent = '星币不足。';
   else {
    state.credits -= shrimpPrice;
-   state.shrimp.push({kind:index,size:1,untilMolt:4 + Math.random() * 8});
-   byId('shop-status').textContent = `已购入${shrimpKinds[index].name}。`;
+   const visible = state.shrimp.filter(shrimp => shrimp.visible).length < visibleShrimpLimit;
+   state.shrimp.push({kind:index,visible,size:1,untilMolt:4 + Math.random() * 8});
+   byId('shop-status').textContent = visible ? `已购入${shrimpKinds[index].name}并放入鱼缸。` : `已购入${shrimpKinds[index].name}，可在背包里切换展示。`;
   }
  } else if (button.dataset.seedBuy !== undefined) {
   byId('shop-status').textContent = buySeed(Number(button.dataset.seedBuy));
@@ -1251,6 +1266,14 @@ document.addEventListener('click', event => {
    byId('plant-dialog').close();
    byId('status').textContent = message;
   } else byId('plant-status').textContent = message;
+ } else if (button.dataset.bagShrimp !== undefined) {
+  const shrimp = state.shrimp[Number(button.dataset.bagShrimp)];
+  if (!shrimp.visible && state.shrimp.filter(item => item.visible).length >= visibleShrimpLimit) {
+   byId('bag-status').textContent = '缸内已有 3 只，请先隐藏一只。';
+  } else {
+   shrimp.visible = !shrimp.visible;
+   byId('bag-status').textContent = shrimp.visible ? '水晶虾已显示。' : '水晶虾已隐藏。';
+  }
  } else if (button.dataset.bagToy !== undefined) {
   const index = Number(button.dataset.bagToy);
   if (index >= 4 && state.ownedToys.includes(index)) {
