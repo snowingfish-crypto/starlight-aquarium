@@ -135,7 +135,10 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
 .tank-waterline{position:absolute;inset:0 0 auto;height:14px;z-index:3;pointer-events:none;background:linear-gradient(#eef9c85a,#c3e7c11a 45%,transparent);border-top:2px solid #dbebbb8a}
 .tank-glass{position:absolute;inset:0;z-index:105;pointer-events:none;background:linear-gradient(99deg,#d5fff23a 0,transparent 5%,transparent 89%,#d5fff229 96%,#d5fff254 100%);box-shadow:inset 0 0 16px #ccebe526}
 .glass-aquarium .device{z-index:59}
-.glass-aquarium .bubbles{z-index:60}
+.glass-aquarium .tank{--oxygen-bottom:max(65px,18%)}
+.glass-aquarium #oxygen{bottom:var(--oxygen-bottom)}
+.glass-aquarium .airline{bottom:calc(var(--oxygen-bottom) + 25px);height:calc(100% - var(--oxygen-bottom) - 25px)}
+.glass-aquarium .bubbles{bottom:calc(var(--oxygen-bottom) + 32px);z-index:60}
 .glass-aquarium .sand{inset:auto 0 0;height:13%;border-radius:35% 45% 0 0 / 10% 14% 0 0;background:radial-gradient(circle,#a99777 1px,transparent 2.5px) 0 0/9px 7px,radial-gradient(circle,#24241c 2px,transparent 3px) 4px 0/11px 9px,linear-gradient(#252525 14%,#4e4737 52%,#76634b 62%,#403224);box-shadow:0 -3px 10px #121610b8}
 .tank-hardscape{position:absolute;bottom:7%;width:100%;height:23%;pointer-events:none;z-index:4}
 .tank-base{height:22px;background:linear-gradient(#404644,#121515 70%)}
@@ -176,8 +179,8 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
     <path stroke="#f5f5ea" stroke-width="2" stroke-linecap="round" d="M102 114h1m12 3h1m226-7h1m108 3h1m8 9h1"/>
    </svg>
    <div id="swimmers"></div><div class="plants" id="plants" aria-hidden="true"></div><div id="tank-props" class="tank-props"></div><div id="shrimp-layer" aria-hidden="true"></div><div class="tank-glass"></div>
-   <svg class="airline" viewBox="0 0 56 300" preserveAspectRatio="none" aria-hidden="true"><path d="M12 -5v252q0 25 25 25h11v28" fill="none" stroke="#bdeeff" stroke-opacity=".33" stroke-width="5"/><path d="M12 -5v252q0 25 25 25h11v28" fill="none" stroke="#587e92" stroke-opacity=".35" stroke-width="2"/></svg>
-   <button class="device" data-action="oxygen" id="oxygen" title="增氧泵"><svg viewBox="0 0 56 48" aria-hidden="true"><path d="M6 22V12q0-6 6-6h33v24" fill="none" stroke="#86bfd9" stroke-width="3"/><path d="M14 22q-6 4-6 13 0 10 19 10t20-10q0-8-7-13Z" fill="#494f4b" stroke="#777e75"/><ellipse cx="27" cy="22" rx="13" ry="4" fill="#343a36"/><path d="M11 31l31 5m-29 3 26 1" stroke="#929588" stroke-width="1" stroke-dasharray="1 2"/><circle class="power" cx="42" cy="34" r="3"/><g fill="none" stroke="#a4e9ff"><circle cx="24" cy="15" r="4"/><circle cx="34" cy="20" r="2.5"/><circle cx="30" cy="7" r="2"/></g></svg></button>
+   <svg class="airline" viewBox="0 0 56 300" preserveAspectRatio="none" aria-hidden="true"><path d="M12 -5v256q0 22 18 22h2q8 0 8 10v17" fill="none" stroke="#bdeeff" stroke-opacity=".33" stroke-width="5"/><path d="M12 -5v256q0 22 18 22h2q8 0 8 10v17" fill="none" stroke="#587e92" stroke-opacity=".35" stroke-width="2"/></svg>
+   <button class="device" data-action="oxygen" id="oxygen" title="增氧泵"><svg viewBox="0 0 56 48" aria-hidden="true"><path d="M14 22q-6 4-6 13 0 10 19 10t20-10q0-8-7-13Z" fill="#494f4b" stroke="#777e75"/><ellipse cx="27" cy="22" rx="13" ry="4" fill="#343a36"/><circle class="power" cx="42" cy="34" r="3"/></svg></button>
    <button class="device heater" data-action="heater" id="heater" title="密封潜水加热棒"><svg viewBox="0 0 56 48" aria-hidden="true"><path d="M29 10V4h16" fill="none" stroke="#86a4ba" stroke-width="3"/><circle cx="14" cy="17" r="6" fill="#738aa3" opacity=".6"/><circle cx="14" cy="35" r="6" fill="#738aa3" opacity=".6"/><rect x="18" y="8" width="20" height="37" rx="8" fill="#476179" fill-opacity=".6" stroke="#b5e1e9" stroke-width="2"/><path d="M19 14h18M19 39h18" stroke="#344658" stroke-width="3"/><path d="m27 20 5 4-7 4 7 4-7 4" fill="none" stroke="#ff986d" stroke-width="2"/><circle class="power" cx="28" cy="16" r="2.5"/></svg></button>
    <div class="bubbles" id="bubbles" aria-hidden="true" hidden></div>
   </div>
