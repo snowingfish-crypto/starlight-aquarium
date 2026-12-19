@@ -54,6 +54,12 @@ dialog::backdrop{background:#050911b8}.dialog-head{display:flex;justify-content:
 .shrimp{position:absolute;width:39px;overflow:visible;z-index:84;pointer-events:none;transform:translate(-50%,-50%) rotate(var(--pitch,0deg)) scaleX(var(--facing,1)) scale(var(--shrimp-scale,1))}
 .shrimp.shell{color:white;opacity:.5;z-index:72}
 .shrimp-shop-icon{width:46px;height:32px}
+.shop-card{position:relative;min-width:0}
+.shop-card .tile{display:grid;grid-template-rows:38px minmax(2.5em,auto) auto;align-content:center;justify-items:center;width:100%;height:100%;aspect-ratio:auto;min-height:135px;padding:23px 5px 9px}
+.shop-card .shop-icon{display:grid;place-items:center;width:44px;height:38px;font-size:29px;line-height:1}
+.shop-card .shop-icon svg{width:38px;height:32px}
+.shop-card .shop-name{font-size:14px;line-height:1.2;align-self:center}
+.shop-card .shop-info{position:absolute;top:5px;right:5px;width:25px;height:25px;padding:0;border-radius:50%;display:grid;place-items:center;font-size:14px;line-height:1}
 .tank-props svg{width:66px;height:66px;filter:drop-shadow(0 3px 4px #081427);pointer-events:auto;cursor:grab;touch-action:none}
 .tank-props svg{position:absolute;left:var(--prop-x);bottom:24px;transform:translate(-50%,var(--prop-y,0px))}
 .tank-props .facility{width:clamp(170px,29vw,215px);height:auto;opacity:.88;pointer-events:auto;cursor:grab;touch-action:none}
@@ -218,8 +224,12 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
  <div id="shop-facility" class="tiles" hidden></div>
 
  <div id="shop-shrimp" class="tiles" hidden></div>
- <div id="shop-appliance" class="tiles" hidden><button class="tile" data-upgrade="oxygen"><span aria-hidden="true">🫧</span>升级增氧泵<small></small></button><button class="tile" data-upgrade="heater"><span aria-hidden="true">🌡</span>升级加热器<small></small></button></div>
+ <div id="shop-appliance" class="tiles" hidden></div>
  <p id="shop-status" class="info" role="status"></p>
+</dialog>
+<dialog id="item-dialog" aria-labelledby="item-title">
+ <div class="dialog-head"><h2 id="item-title"></h2><button data-close>关闭</button></div>
+ <p id="item-description"></p>
 </dialog>
 <dialog id="bag-dialog" aria-labelledby="bag-title">
  <div class="dialog-head"><h2 id="bag-title">背包</h2><button data-close>关闭</button></div>
@@ -361,11 +371,20 @@ state.facilityX ??= {};
 const lampHues = [0,28,52,147,206,235,278];
 byId('light').innerHTML = lights.map(([name], i) => `<button class="swatch" data-light="${i}" title="${name}灯" aria-label="${name}灯" style="--swatch:${name === '白' ? '#edf4f8' : `hsl(${lampHues[i]} 70% 47%)`}"></button>`).join('') + `<button class="swatch" data-light="${rainbowMode}" aria-label="随机彩灯" title="随机彩灯" style="--swatch:#273343">🌈</button><button class="swatch" data-light="-1" aria-label="关灯" title="关灯" style="--swatch:#273343">／</button>`;
 byId('fish-name').value = fishName(selected);
-byId('shop-food').innerHTML = foods.map(({name,price}, i) => `<button class="tile" data-buy="${i}"><span aria-hidden="true">${foodIcons[i]}</span>${name}<small>${price} 星币 · 一份</small></button>`).join('');
-byId('shop-shrimp').innerHTML = shrimpKinds.map(({name,color},i) => `<button class="tile" data-buy-shrimp="${i}">${shrimpIcon('shrimp-shop-icon',color)}${name}<small></small></button>`).join('');
-byId('shop-seed').innerHTML = seeds.map(({name,color}, i) => `<button class="tile" data-seed-buy="${i}"><span aria-hidden="true" style="color:${color}">✿</span>${name}<small>${seedPrice + i} 星币 · 一份</small></button>`).join('') + '<button class="tile" data-action="buyBoost"><span aria-hidden="true">⚗</span>水草生长剂<small>3 星币 · 15 分钟，覆盖增长 ×2、长高 ×5</small></button>';
+const shopDetails = [];
+function shopCard(name,icon,action,price,description) {
+ const info = shopDetails.push({name,description}) - 1;
+ return `<div class="shop-card"><button class="tile" ${action}><span class="shop-icon" aria-hidden="true">${icon}</span><span class="shop-name">${name}</span><small>${price}</small></button><button class="shop-info" data-shop-info="${info}" aria-label="查看${name}说明" title="商品说明">ℹ</button></div>`;
+}
+byId('shop-food').innerHTML = foods.map(({name,price},i) => shopCard(name,foodIcons[i],`data-buy="${i}"`,`${price} 星币`,i ? `${species[i - 1].name}所属鱼种的偏好食物。每份可额外增加该鱼种 12 点愉悦。` : '适合全缸或单独投喂。每次购买获得一份。')).join('');
+byId('shop-shrimp').innerHTML = shrimpKinds.map(({name,color},i) => shopCard(name,shrimpIcon('shrimp-shop-icon',color),`data-buy-shrimp="${i}"`,'','缸内最多显示 3 只水晶虾。它会在水草或气管上停歇，留下的蜕壳可被鱼吃掉。')).join('');
+byId('shop-seed').innerHTML = seeds.map(({name,color},i) => shopCard(name,`<b style="color:${color}">✿</b>`,`data-seed-buy="${i}"`,`${seedPrice + i} 星币`,'每份种子可种一株水草。鱼缸最多可种 8 株。')).join('') + shopCard('水草生长剂','⚗','data-action="buyBoost"','3 星币','开灯且溶氧充足时使用。15 分钟内覆盖率增长速度加倍，未成熟水草长高速率为五倍。');
+byId('shop-appliance').innerHTML = shopCard('升级增氧泵','🫧','data-upgrade="oxygen"','','升级后单位时间补入更多氧气。设备最高 4 级。') + shopCard('升级加热器','🌡','data-upgrade="heater"','','升级后升温更快。设备最高 4 级，加热上限 35°C。');
 for (const [category,indices] of [['toy',[0,1,3]],['facility',[4,5,...rocks.keys()]]]) {
- byId(`shop-${category}`).innerHTML = indices.map(i => `<button class="tile" data-toy-buy="${i}"><span aria-hidden="true">${toyIcons[i]}</span>${toys[i]}${i === 5 ? '<small>提供躲藏处，愉悦下降速度减 10%</small>' : ''}<small>${priceOfProp(i)} 星币</small></button>`).join('');
+ byId(`shop-${category}`).innerHTML = indices.map(i => {
+  const descriptions = {0:'用于追光小游戏。',1:'会浮起，可用来玩接球。',3:'用于镜面球小游戏。',4:'可摆入缸内，用于小屋接力。',5:'给鱼提供躲藏处，摆出时愉悦下降速度减慢 10%。'};
+  return shopCard(toys[i],toyIcons[i],`data-toy-buy="${i}"`,`${priceOfProp(i)} 星币`,descriptions[i] ?? '可在缸底拖放，也可从背包收起或摆出。');
+ }).join('');
 }
 byId('bubbles').innerHTML = Array.from({length:9}, (_,i) => `<i style="--size:${4 + i % 6}px;--x:${9 + (i * 17) % 63}px;--drift:${(i % 5 - 2) * 6}px;--duration:${4.6 + i % 4 * 0.65}s;--delay:${-i * 0.72}s"></i>`).join('');
 byId('play-games').innerHTML = species.map(({toy}, i) => `<button class="tile" data-game="${i}"><span class="game-icon" aria-hidden="true">${i === 2 ? '🌿' : toyIcons[i]}</span>${toy}<small></small></button>`).join('');
@@ -496,7 +515,7 @@ function swimHeading(dx,dy,previous = {},elapsed = 16,climbing = false) {
  const direction = !climbing && moving && Math.abs(dx) > Math.max(.025,Math.abs(dy) * .28) ? Math.sign(dx) : facing;
  const limit = (climbing ? 90 : 35) * Math.PI / 180;
  const targetTilt = moving ? Math.max(-limit,Math.min(limit,Math.atan2(dy,Math.abs(dx)))) : tilt;
- const nextTilt = tilt + (targetTilt - tilt) * .22;
+ const nextTilt = tilt + (targetTilt - tilt) * (1 - Math.exp(-elapsed / (climbing ? 125 : 65)));
  const from = previous.turn ?? facing;
  const step = Math.min(Math.abs(direction - from),elapsed * 2 / 240);
  const turn = from + Math.sign(direction - from) * step;
@@ -510,6 +529,7 @@ function swim(now) {
  if (!document.hidden) {
   const tank = byId('tank');
   const ball = reacting ? null : bubbleBallTarget(now,tank);
+  const shells = reacting ? new Map() : shrimpShellTargets(now,tank);
   const door = facilityPlaced(4) && !reacting ? byId('tank-props').querySelector('[data-door]') : null;
   const opening = door?.getBoundingClientRect();
   const tankRect = opening && tank.getBoundingClientRect();
@@ -555,6 +575,10 @@ function swim(now) {
     const {x:foodX,y:foodY} = foodSwimTarget(target,now);
     x = Math.max(0,Math.min(width,foodX - 42));
     y = Math.max(0,Math.min(height,foodY - 25));
+   } else if (shells.has(index)) {
+    const shell = shells.get(index);
+    x = Math.max(0,Math.min(width,shell.x - 42));
+    y = Math.max(0,Math.min(height,shell.y - 25));
    } else if (ball?.fish === index) {
     x = Math.max(0,Math.min(width,ball.x - button.offsetWidth / 2 + 20 * Math.cos(now / 430)));
     y = Math.max(0,Math.min(height,ball.y - button.offsetHeight / 2 + 16 * Math.sin(now / 550)));
@@ -647,10 +671,28 @@ const shrimpSwimTimes = new WeakMap();
 const shrimpRoutes = new WeakMap();
 function shrimpCrawl(phase,start) {
  const progress = time => {
-  const part = Math.max(0,Math.min(1,time / 4));
-  return part * part * (3 - 2 * part);
+  const part = Math.max(0,Math.min(1,time / 7));
+  return part ** 3 * (10 + part * (-15 + 6 * part));
  };
- return .18 * (progress(phase - start) - progress(phase - start - 15));
+ return .12 * (progress(phase - start) - progress(phase - start - 16));
+}
+
+function shrimpShellTargets(now,tank) {
+ const targets = new Map();
+ for (const shrimp of state.shrimp) {
+  if (!shrimp.visible || !shrimp.shell) continue;
+  const x = shrimp.shell.x * tank.clientWidth;
+  const y = shrimp.shell.y * tank.clientHeight;
+  let nearest;
+  let distance = Infinity;
+  for (const [index,point] of positions) {
+   if (targets.has(index) || state.fish[index].away || state.fish[index].food >= 100 || foodTargets.get(index)?.until > now) continue;
+   const gap = Math.hypot(point.x + 43 - x,point.y + 25 - y);
+   if (gap < distance) { nearest = index; distance = gap; }
+  }
+  if (nearest !== undefined) targets.set(nearest,{x,y});
+ }
+ return targets;
 }
 function moveShrimp(now,tank) {
  const {clientWidth:width,clientHeight:height} = tank;
@@ -700,7 +742,7 @@ function moveShrimp(now,tank) {
   const dy = y - shrimp.y;
   const distance = Math.hypot(dx * width,dy * height);
   if (attached) {
-   const step = Math.min(1,elapsed * maxSpeed * .48 / (distance || 1),elapsed * 2);
+   const step = Math.min(elapsed * maxSpeed * .48 / (distance || 1),1 - Math.exp(-elapsed * 1.7));
    shrimp.x += dx * step;
    shrimp.y += dy * step;
    route.sinkSpeed = 0;
@@ -716,8 +758,8 @@ function moveShrimp(now,tank) {
    shrimp.y = Math.min(floor,shrimp.y + route.sinkSpeed * elapsed / height);
   }
   const crawlPhase = phase - (climbing ? 96 : 197);
-  const stepping = (crawlPhase >= 0 && crawlPhase < 4) || (crawlPhase >= 15 && crawlPhase < 19);
-  const resting = attached && !stepping && distance < 4;
+  const stepping = (crawlPhase >= 0 && crawlPhase < 7) || (crawlPhase >= 16 && crawlPhase < 23);
+  const resting = attached && !stepping && distance < 8;
   const vertical = (shrimp.y - startY) * height;
   const horizontal = (shrimp.x - startX) * width;
   const verticalTravel = Math.abs(vertical) >= .015 && (attached || vertical > Math.abs(horizontal) * 2);
@@ -731,6 +773,7 @@ function moveShrimp(now,tank) {
     resident.food = clamp(resident.food + 8);
     shrimp.shell = undefined;
     ateShell = true;
+    byId('status').textContent = `${fishName(fish)}吃掉了虾壳，饱食增加。`;
     break;
    }
   }
@@ -1031,11 +1074,11 @@ function render() {
   button.disabled = Boolean(requirement);
   button.lastElementChild.textContent = requirement;
  }
- for (const button of [...byId('shop-toy').children,...byId('shop-facility').children]) {
+ for (const button of byId('shop-dialog').querySelectorAll('[data-toy-buy]')) {
   button.disabled = state.ownedToys.includes(Number(button.dataset.toyBuy));
   button.lastElementChild.textContent = button.disabled ? '已拥有' : `${priceOfProp(Number(button.dataset.toyBuy))} 星币`;
  }
- for (const button of byId('shop-shrimp').children) {
+ for (const button of byId('shop-shrimp').querySelectorAll('[data-buy-shrimp]')) {
   button.disabled = state.credits < shrimpPrice;
   button.lastElementChild.textContent = `${shrimpPrice} 星币 · 缸内 ${state.shrimp.filter(shrimp => shrimp.visible).length}/${visibleShrimpLimit}`;
  }
@@ -1052,7 +1095,7 @@ function render() {
   byId(id).setAttribute('aria-pressed',device.on);
  }
  byId('bubbles').hidden = !state.devices.oxygen.on;
- for (const button of byId('shop-appliance').children) {
+ for (const button of byId('shop-appliance').querySelectorAll('[data-upgrade]')) {
   const level = state.devices[button.dataset.upgrade].level;
   button.disabled = level >= 4;
   const rate = n => button.dataset.upgrade === 'oxygen' ? `${(n * 0.9).toFixed(1)} mg/L/小时` : `${n * 2} °C/小时`;
@@ -1381,6 +1424,11 @@ document.addEventListener('click', event => {
   for (const category of ['food','seed','toy','facility','appliance','shrimp']) byId(`shop-${category}`).hidden = button.dataset.category !== category;
   for (const tab of byId('shop-dialog').querySelectorAll('[data-category]')) tab.setAttribute('aria-pressed', tab === button);
   byId('shop-status').textContent = '';
+ } else if (button.dataset.shopInfo !== undefined) {
+  const item = shopDetails[Number(button.dataset.shopInfo)];
+  byId('item-title').textContent = item.name;
+  byId('item-description').textContent = item.description;
+  byId('item-dialog').showModal();
  } else if (button.dataset.buy !== undefined) {
   byId('shop-status').textContent = buy(Number(button.dataset.buy));
  } else if (button.dataset.buyShrimp !== undefined) {
