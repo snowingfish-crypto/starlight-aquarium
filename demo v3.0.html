@@ -145,8 +145,9 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
 .glass-aquarium .plants i{width:88px;background:none;border-radius:0;opacity:.97}
 .plant-stem{width:100%;height:100%;overflow:visible}
 .glass-aquarium .tank-props .facility{width:clamp(105px,22vw,148px)}
+.glass-aquarium .tank-props .rock{width:var(--rock-width);height:auto}
 </style>
-<header><h1>星光鱼缸 <small>v3.0</small></h1><div><small id="save"></small> <button id="reset">重置</button></div></header>
+<header><h1>星光鱼缸 <small>v3.0</small></h1><div><small id="save"></small> <button id="mute" aria-pressed="false">静音</button> <button id="reset">重置</button></div></header>
 <main>
  <section class="panel" aria-label="鱼缸">
   <div class="feeding-toolbar">
@@ -163,20 +164,10 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
   <div class="glass-aquarium"><div class="tank-hood" aria-hidden="true"></div>
   <div class="tank" id="tank"><div class="tank-waterline"></div><div class="sand" id="sand"></div>
    <svg class="tank-hardscape" viewBox="0 0 500 130" preserveAspectRatio="none" aria-hidden="true">
-    <defs>
-     <linearGradient id="lava-sheen" x2=".8" y2="1"><stop stop-color="#15181c"/><stop offset=".47" stop-color="#424363"/><stop offset=".7" stop-color="#181c25"/><stop offset="1" stop-color="#100e15"/></linearGradient>
-     <linearGradient id="agate-sheen" x2=".7" y2="1"><stop stop-color="#eef5ea" stop-opacity=".87"/><stop offset=".52" stop-color="#aebfb6" stop-opacity=".67"/><stop offset="1" stop-color="#647a72" stop-opacity=".87"/></linearGradient>
-    </defs>
     <path fill="#231b12" stroke="#674832" stroke-width="3" d="M31 125 50 83 102 67 137 82l46 13 80-67 20-7-37 42 61-21 16 9-103 60-72 16Z"/>
     <path fill="none" stroke="#8b6042" stroke-opacity=".48" stroke-width="3" d="m57 112 48-22 45 13 54-13 48-33m-62 57 70-20 33-20"/>
-    <path fill="#4f5142" stroke="#7c806a" stroke-width="2" d="m7 130 18-36 33-4 27 40Zm104 0 26-43 42 6 22 37Zm190 0 13-28 38-11 30 39Z"/>
     <path fill="#22251c" stroke="#666044" stroke-width="2" d="M358 130q-9-39 18-62 32-17 74 4 23 20 31 58Z"/>
     <path fill="none" stroke="#615b40" stroke-opacity=".66" d="M380 124q-4-28 14-48m6 49q0-31 15-53m11 54q7-22 7-49m11 50q13-20 2-44"/>
-    <path fill="url(#lava-sheen)" stroke="#52556e" d="m40 124 10-15 17-7 19 4 9 15-14 7Z M267 128l9-20 14-4 12 10 8 10-11 5Z"/>
-    <path fill="none" stroke="#716993" stroke-opacity=".7" stroke-width="1.5" d="m54 111 12-4 12 2m203 3 8-3 7 6m-229 3 14-1"/>
-    <path fill="url(#agate-sheen)" stroke="#cbd9cb" stroke-opacity=".72" d="m86 128 7-16 16-4 16 6 13 12-9 3Z m240-1 7-17 11-5 15 7 6 11-9 5Z m107-3 6-12 15-4 13 5 7 12-18 4Z"/>
-    <path fill="none" stroke="#f4f5e8" stroke-opacity=".72" stroke-width="1.7" d="M90 122q17-9 39 1m-34 2q17-7 35 1m198-5q17-10 32-3m-23 5q11-5 22-3m80-1q14-9 28-2"/>
-    <path stroke="#f5f5ea" stroke-width="2" stroke-linecap="round" d="M102 114h1m12 3h1m226-7h1m108 3h1m8 9h1"/>
    </svg>
    <div id="swimmers"></div><div class="plants" id="plants" aria-hidden="true"></div><div id="tank-props" class="tank-props"></div><div id="shrimp-layer" aria-hidden="true"></div><div class="tank-glass"></div>
    <svg class="airline" viewBox="0 0 56 300" preserveAspectRatio="none" aria-hidden="true"><path d="M12 -5v256q0 22 18 22h2q8 0 8 10v17" fill="none" stroke="#bdeeff" stroke-opacity=".33" stroke-width="5"/><path d="M12 -5v256q0 22 18 22h2q8 0 8 10v17" fill="none" stroke="#587e92" stroke-opacity=".35" stroke-width="2"/></svg>
@@ -296,13 +287,21 @@ const foodIcons = ['🥣','🪱','🦐','🌿','💧','🍤'];
 const seeds = [
  {name:'绿色水草种子', color:'#52B993'}, {name:'红色水草种子', color:'#BF255E'}
 ];
-const toys = ['追光棒','泡泡球',null,'镜面球','小屋','沉船'];
-const toyIcons = ['🔦','🫧','','🪩','🏠','⚓'];
+const toys = ['追光棒','泡泡球',null,'镜面球','小屋','沉船','小火山石','大火山石','小玛瑙石','大玛瑙石'];
+const toyIcons = ['🔦','🫧','','🪩','🏠','⚓','🪨','🪨','💎','💎'];
+const rocks = new Map([[6,{width:42,price:2,x:12}],[7,{width:68,price:4,x:57}],[8,{width:37,price:2,x:91}],[9,{width:62,price:4,x:23}]]);
+const priceOfProp = index => rocks.get(index)?.price ?? toyPrice;
+function rockArt(index) {
+ const lava = index < 8;
+ const colors = lava ? ['#18171d','#525378','#161a23'] : ['#f1f6ec','#b7c9bd','#74867e'];
+ const id = `rock-fill-${index}`;
+ return `<defs><linearGradient id="${id}" x2=".8" y2="1"><stop stop-color="${colors[0]}"/><stop offset=".5" stop-color="${colors[1]}"/><stop offset="1" stop-color="${colors[2]}"/></linearGradient></defs><path fill="url(#${id})" stroke="${colors[1]}" fill-opacity="${lava ? 1 : .83}" d="M2 25 9 12 21 5 36 9 46 23 38 30H10Z"/><path fill="none" stroke="${lava ? '#74709b' : '#fffdf1'}" stroke-opacity=".68" d="M7 23q14-9 32-5m-30 8q12-8 31-4"/><path stroke="${colors[0]}" stroke-linecap="round" stroke-width="2" d="M17 12h1m10 1h1m-8 12h1m11-3h1"/>`;
+}
 const preferredTemp = index => index === 0 ? [10,20] : [15,25];
 const tankOxygenLimit = temp => 14.652 - 0.41022 * temp + 0.007991 * temp ** 2 - 0.000077774 * temp ** 3;
 const stemLimit = 8;
 const layerAt = depth => 1 + Math.round(clamp(depth * 100));
-const propDepth = [0.64,0.68,0,0.73,0.62,0.7];
+const propDepth = [0.64,0.68,0,0.73,0.62,0.7,0.66,0.69,0.72,0.67];
 const propShapes = [
  '<path d="M14 34 34 14m-3-3 6 6" stroke="#f5d47e" stroke-width="6" stroke-linecap="round"/><path d="m35 7 2-4m5 8 4-2" stroke="#fff0b4" stroke-width="2"/>',
  '<defs><radialGradient id="bubble-ball-fill" cx="34%" cy="28%"><stop stop-color="#e3ffff"/><stop offset=".52" stop-color="#78d5ee" stop-opacity=".7"/><stop offset="1" stop-color="#346da7" stop-opacity=".92"/></radialGradient></defs><circle cx="24" cy="24" r="19" fill="url(#bubble-ball-fill)" stroke="#c2f8ff" stroke-width="1.4"/><path d="M11 21a14 14 0 0 1 13-11" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".8"/><path d="M25 40a16 16 0 0 0 14-9" fill="none" stroke="#a3aaff" stroke-width="2"/>',
@@ -331,7 +330,7 @@ function shrimpIcon(className,color) {
 function freshState() {
  const stems = [[1,30,88],[1,39,94],[1,47,71],[0,60,78],[0,70,96],[0,81,88],[0,90,72]].map(([color,position,maturity]) => ({color,position,maturity,size:10}));
  return {fish:species.map(() => ({food:85, mood:85, away:false})), clean:80, plants:70,
-  stems, seedStock:[0,0], ownedToys:[5], storedFacilities:[], shrimp:[], facilityX:{5:57}, darkHours:0, boostUntil:0, boosts:0,
+  stems, seedStock:[0,0], ownedToys:[5,6,8], rockLayout:true, muted:false, storedFacilities:[], shrimp:[], facilityX:{5:57}, darkHours:0, boostUntil:0, boosts:0,
   temp:20, dissolved:8, devices:{oxygen:{on:true,level:1},heater:{on:false,level:1}},
   light:7, stock:foods.map((_, index) => index === 0 ? 5 : 0), credits:18, foodChoice:0, time:Date.now()};
 }
@@ -351,6 +350,10 @@ for (const stem of state.stems) stem.maturity ??= clamp((state.plants - 12.5) / 
 for (const stem of state.stems) stem.position ??= 6 + stem.slot * 12;
 state.seedStock ??= [0,0];
 state.ownedToys ??= [];
+if (!state.rockLayout) {
+ state.ownedToys = [...new Set([...state.ownedToys,6,8])];
+ state.rockLayout = true;
+}
 state.storedFacilities ??= [];
 state.shrimp ??= [];
 state.shrimp.forEach((shrimp,index) => { shrimp.visible ??= index < visibleShrimpLimit; });
@@ -361,8 +364,8 @@ byId('fish-name').value = fishName(selected);
 byId('shop-food').innerHTML = foods.map(({name,price}, i) => `<button class="tile" data-buy="${i}"><span aria-hidden="true">${foodIcons[i]}</span>${name}<small>${price} 星币 · 一份</small></button>`).join('');
 byId('shop-shrimp').innerHTML = shrimpKinds.map(({name,color},i) => `<button class="tile" data-buy-shrimp="${i}">${shrimpIcon('shrimp-shop-icon',color)}${name}<small></small></button>`).join('');
 byId('shop-seed').innerHTML = seeds.map(({name,color}, i) => `<button class="tile" data-seed-buy="${i}"><span aria-hidden="true" style="color:${color}">✿</span>${name}<small>${seedPrice + i} 星币 · 一份</small></button>`).join('') + '<button class="tile" data-action="buyBoost"><span aria-hidden="true">⚗</span>水草生长剂<small>3 星币 · 15 分钟，覆盖增长 ×2、长高 ×5</small></button>';
-for (const [category,indices] of [['toy',[0,1,3]],['facility',[4,5]]]) {
- byId(`shop-${category}`).innerHTML = indices.map(i => `<button class="tile" data-toy-buy="${i}"><span aria-hidden="true">${toyIcons[i]}</span>${toys[i]}${i === 5 ? '<small>提供躲藏处，愉悦下降速度减 10%</small>' : ''}<small>${toyPrice} 星币</small></button>`).join('');
+for (const [category,indices] of [['toy',[0,1,3]],['facility',[4,5,...rocks.keys()]]]) {
+ byId(`shop-${category}`).innerHTML = indices.map(i => `<button class="tile" data-toy-buy="${i}"><span aria-hidden="true">${toyIcons[i]}</span>${toys[i]}${i === 5 ? '<small>提供躲藏处，愉悦下降速度减 10%</small>' : ''}<small>${priceOfProp(i)} 星币</small></button>`).join('');
 }
 byId('bubbles').innerHTML = Array.from({length:9}, (_,i) => `<i style="--size:${4 + i % 6}px;--x:${9 + (i * 17) % 63}px;--drift:${(i % 5 - 2) * 6}px;--duration:${4.6 + i % 4 * 0.65}s;--delay:${-i * 0.72}s"></i>`).join('');
 byId('play-games').innerHTML = species.map(({toy}, i) => `<button class="tile" data-game="${i}"><span class="game-icon" aria-hidden="true">${i === 2 ? '🌿' : toyIcons[i]}</span>${toy}<small></small></button>`).join('');
@@ -467,6 +470,7 @@ function knockGlass(event) {
  ripple.style.top = `${y}px`;
  tank.append(ripple);
  setTimeout(() => ripple.remove(), 650);
+ if (state.muted) return;
  try {
   audio ??= new AudioContext();
   void audio.resume().catch(() => {});
@@ -753,8 +757,12 @@ function renderInventory() {
   if (focused >= 0) bag.children[focused]?.focus();
  }
  const props = byId('tank-props');
- const visible = [4,0,1,3,5].filter(i => facilityPlaced(i)).map(i =>
-  `<svg class="${i >= 4 ? 'facility' : ''}" data-prop="${i}" style="--prop-x:${state.facilityX[i] ?? [0,46,0,57,28,72][i]}%;z-index:${layerAt(propDepth[i])}" viewBox="${i >= 4 ? '3 7 42 36' : '0 0 48 48'}" role="img" aria-label="${toys[i]}"><title>${toys[i]}</title>${propShapes[i]}</svg>`).join('');
+ const visible = [4,0,1,3,5,...rocks.keys()].filter(i => facilityPlaced(i)).map(i => {
+  const rock = rocks.get(i);
+  const x = state.facilityX[i] ?? rock?.x ?? [0,46,0,57,28,72][i];
+  const viewBox = rock ? '0 0 48 32' : i >= 4 ? '3 7 42 36' : '0 0 48 48';
+  return `<svg class="${rock ? 'facility rock' : i >= 4 ? 'facility' : ''}" data-prop="${i}" style="--prop-x:${x}%;--rock-width:${rock?.width ?? 0}px;z-index:${layerAt(propDepth[i])}" viewBox="${viewBox}" role="img" aria-label="${toys[i]}"><title>${toys[i]}</title>${rock ? rockArt(i) : propShapes[i]}</svg>`;
+ }).join('');
  if (!facilityDrag && props.dataset.content !== visible) {
   props.innerHTML = visible;
   props.dataset.content = visible;
@@ -974,6 +982,8 @@ function paintLamp() {
 }
 
 function render() {
+ byId('mute').setAttribute('aria-pressed',String(Boolean(state.muted)));
+ byId('mute').textContent = state.muted ? '取消静音' : '静音';
  renderShrimp();
  renderInventory();
  const fish = state.fish[selected];
@@ -1023,7 +1033,7 @@ function render() {
  }
  for (const button of [...byId('shop-toy').children,...byId('shop-facility').children]) {
   button.disabled = state.ownedToys.includes(Number(button.dataset.toyBuy));
-  button.lastElementChild.textContent = button.disabled ? '已拥有' : `${toyPrice} 星币`;
+  button.lastElementChild.textContent = button.disabled ? '已拥有' : `${priceOfProp(Number(button.dataset.toyBuy))} 星币`;
  }
  for (const button of byId('shop-shrimp').children) {
   button.disabled = state.credits < shrimpPrice;
@@ -1217,8 +1227,9 @@ function buySeed(index) {
 
 function buyToy(index) {
  if (state.ownedToys.includes(index)) return '已经拥有这个道具。';
- if (state.credits < toyPrice) return '星币不足。';
- state.credits -= toyPrice;
+ const price = priceOfProp(index);
+ if (state.credits < price) return '星币不足。';
+ state.credits -= price;
  state.ownedToys.push(index);
  return `已购买${toys[index]}，可以重复使用。`;
 }
@@ -1259,6 +1270,12 @@ function playStep(pickingFish) {
 byId('open-shop').onclick = () => {
  byId('shop-status').textContent = '';
  byId('shop-dialog').showModal();
+};
+byId('mute').onclick = () => {
+ state.muted = !state.muted;
+ if (state.muted && audio) void audio.suspend().catch(() => {});
+ save();
+ render();
 };
 byId('open-bag').onclick = () => {
  byId('bag-status').textContent = '';
