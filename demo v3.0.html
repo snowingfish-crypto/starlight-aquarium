@@ -137,7 +137,7 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
 .glass-aquarium .sand{inset:auto 0 0;height:13%;border-radius:35% 45% 0 0 / 10% 14% 0 0;background:radial-gradient(circle,#a99777 1px,transparent 2.5px) 0 0/9px 7px,radial-gradient(circle,#24241c 2px,transparent 3px) 4px 0/11px 9px,linear-gradient(#252525 14%,#4e4737 52%,#76634b 62%,#403224);box-shadow:0 -3px 10px #121610b8}
 .tank-hardscape{position:absolute;bottom:7%;width:100%;height:23%;pointer-events:none;z-index:4}
 .tank-base{height:22px;background:linear-gradient(#404644,#121515 70%)}
-.glass-aquarium .plants i{width:clamp(42px,13vw,82px);background:none;border-radius:0;opacity:.97}
+.glass-aquarium .plants i{width:88px;background:none;border-radius:0;opacity:.97}
 .plant-stem{width:100%;height:100%;overflow:visible}
 .glass-aquarium .tank-props .facility{width:clamp(105px,22vw,148px)}
 </style>
@@ -947,16 +947,16 @@ for (const event of ['pointerup','pointercancel','lostpointercapture']) window.a
 function plantArt(color,position,height) {
  const red = color === 1;
  const leafColors = red ? ['#a44542','#cf644d','#a48343','#783c35'] : ['#8d9c42','#607b35','#9baf53','#455b2a'];
- const spacing = red ? 13 : 10;
- const leaves = Array.from({length:Math.max(3,Math.floor((height - 10) / spacing))},(_,index) => {
-  const y = Math.min(height - 4,11 + index * spacing);
+ const spacing = red ? 23 : 18;
+ const outline = red ? 'M0 0C12-17 28-17 38-9C30 5 14 7 0 0Z' : 'M0 0C9-15 23-16 34-8C27 4 12 7 0 0Z';
+ const count = Math.max(1,Math.floor((height - 18) / spacing) + 1);
+ const leaves = Array.from({length:count},(_,index) => {
+  const y = 14 + index * spacing;
   const side = (index + Math.floor(position)) % 2 ? 1 : -1;
-  const reach = (red ? 21 : 17) + 7 * Math.sin(position + index * 1.77);
-  const lift = red ? 7 : 4;
   const pigment = leafColors[(index + Math.floor(position)) % leafColors.length];
-  return `<path transform="translate(35 ${y}) scale(${side} 1)" fill="${pigment}" d="M0 0 Q${reach * .44} ${-lift - 4} ${reach} ${-lift} Q${reach * .72} 3 0 0Z"/>`;
+  return `<path transform="translate(44 ${y}) scale(${side} 1)" fill="${pigment}" d="${outline}"/>`;
  }).join('');
- return `<svg class="plant-stem" viewBox="0 0 70 ${height}" preserveAspectRatio="none" aria-hidden="true"><path d="M35 ${height}V9" fill="none" stroke="${red ? '#a95146' : '#82934a'}" stroke-width="2"/>${leaves}</svg>`;
+ return `<svg class="plant-stem" viewBox="0 0 88 ${height}" aria-hidden="true"><path d="M44 ${height}V9" fill="none" stroke="${red ? '#a95146' : '#82934a'}" stroke-width="2"/>${leaves}</svg>`;
 }
 
 function paintLamp() {
