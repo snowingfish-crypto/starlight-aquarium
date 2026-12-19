@@ -70,9 +70,9 @@ dialog .dialog-head button{position:absolute;right:0;top:0}dialog form,dialog .a
 .fish-choices input{position:absolute;opacity:0}.fish-choices label{cursor:pointer;border:1px solid #48647e;border-radius:9px;background:#223750;padding:6px}
 .fish-choices label:has(input:checked){outline:2px solid #8ef7ed;background:#304e68}
 .fish-choices label:focus-within{outline:2px solid #8ef7ed}.fish-choices .fish-icon{width:64px}.game-icon{font-size:30px}
-.plants{display:block}.plants i{position:absolute;bottom:0;transform:translateX(-50%) rotate(-15deg)}
+.plants{display:block}.plants i{position:absolute;bottom:0;transform:translateX(-50%) rotate(var(--stem-lean,0deg))}
 .plants i{transform-origin:50% 100%;rotate:var(--fish-bend,0deg);transition:rotate .32s ease-out;animation:plant-current var(--sway-time,5s) var(--sway-delay,0s) ease-in-out infinite alternate}
-@keyframes plant-current{from{transform:translateX(-50%) rotate(-15.6deg)}to{transform:translateX(-50%) rotate(-14.4deg)}}
+@keyframes plant-current{from{transform:translateX(-50%) rotate(calc(var(--stem-lean,0deg) - .28deg))}to{transform:translateX(-50%) rotate(calc(var(--stem-lean,0deg) + .28deg))}}
 @media(prefers-reduced-motion:reduce){.plants i{animation-duration:10s;transition-duration:.7s}}
 .bubbles{position:absolute;left:12px;bottom:53px;pointer-events:none;z-index:115}
 .bubbles i{position:absolute;left:var(--x);bottom:0;width:var(--size);height:var(--size);border:1px solid #a5eaffbd;background:#8cd8ff24;border-radius:50%;animation:bubble var(--duration) var(--delay) infinite ease-out}
@@ -597,7 +597,7 @@ function swayPlants(tank) {
     bend += (1 - distance / 45) * (point.direction ?? 1) * 9;
    }
   }
-  leaf.style.setProperty('--fish-bend',`${Math.max(-2.2,Math.min(2.2,bend * .18))}deg`);
+  leaf.style.setProperty('--fish-bend',`${Math.max(-1.2,Math.min(1.2,bend * .1))}deg`);
  }
 }
 
@@ -711,8 +711,8 @@ function moveShrimp(now,tank) {
   const resting = attached && !stepping && distance < 4;
   const vertical = (shrimp.y - startY) * height;
   const horizontal = (shrimp.x - startX) * width;
-  const facingX = attached && Math.abs(vertical) >= .015 ? 0 : horizontal;
-  Object.assign(shrimp,swimHeading(resting ? 0 : facingX,resting ? 0 : vertical,shrimp,elapsed * 1000,attached));
+  const verticalTravel = Math.abs(vertical) >= .015 && (attached || vertical > Math.abs(horizontal) * 2);
+  Object.assign(shrimp,swimHeading(resting || verticalTravel ? 0 : horizontal,resting ? 0 : vertical,shrimp,elapsed * 1000,verticalTravel));
   shrimp.layer = climbing ? Number(leaf.style.zIndex) + (route.perch < .55 ? -1 : 1) : route.perch < .55 ? 74 : 83;
   if (shrimp.shell) {
    for (const [fish,position] of positions) {
@@ -944,18 +944,19 @@ function releaseFacility(event) {
 }
 for (const event of ['pointerup','pointercancel','lostpointercapture']) window.addEventListener(event,releaseFacility);
 
-function plantArt(color,position) {
+function plantArt(color,position,height) {
  const red = color === 1;
  const leafColors = red ? ['#a44542','#cf644d','#a48343','#783c35'] : ['#8d9c42','#607b35','#9baf53','#455b2a'];
- const leaves = Array.from({length:red ? 12 : 18},(_,index) => {
-  const y = 17 + index * (red ? 7.3 : 4.9);
-  const side = index % 2 ? 1 : -1;
+ const spacing = red ? 13 : 10;
+ const leaves = Array.from({length:Math.max(3,Math.floor((height - 10) / spacing))},(_,index) => {
+  const y = Math.min(height - 4,11 + index * spacing);
+  const side = (index + Math.floor(position)) % 2 ? 1 : -1;
   const reach = (red ? 21 : 17) + 7 * Math.sin(position + index * 1.77);
-  const lift = red ? 8 : 4;
+  const lift = red ? 7 : 4;
   const pigment = leafColors[(index + Math.floor(position)) % leafColors.length];
-  return `<path transform="translate(35 ${y}) scale(${side} 1)" fill="${pigment}" d="M0 0 Q${reach * .44} ${-lift - 6} ${reach} ${-lift} Q${reach * .72} 4 0 0Z"/>`;
+  return `<path transform="translate(35 ${y}) scale(${side} 1)" fill="${pigment}" d="M0 0 Q${reach * .44} ${-lift - 4} ${reach} ${-lift} Q${reach * .72} 3 0 0Z"/>`;
  }).join('');
- return `<svg class="plant-stem" viewBox="0 0 70 112" preserveAspectRatio="none" aria-hidden="true"><path d="M35 111Q32 66 35 15" fill="none" stroke="${red ? '#a95146' : '#82934a'}" stroke-width="2"/>${leaves}</svg>`;
+ return `<svg class="plant-stem" viewBox="0 0 70 ${height}" preserveAspectRatio="none" aria-hidden="true"><path d="M35 ${height}V9" fill="none" stroke="${red ? '#a95146' : '#82934a'}" stroke-width="2"/>${leaves}</svg>`;
 }
 
 function paintLamp() {
@@ -1002,7 +1003,7 @@ function render() {
   const matureHeight = tankHeight * (.84 + .06 * (0.5 + 0.5 * Math.sin(position)));
   const height = 30 + (Math.max(30,matureHeight) - 30) * maturity / 100;
   const depth = 0.76 + 0.05 * (0.5 + 0.5 * Math.sin(position));
-  return `<i data-position="${position}" data-offset="${offset}" data-height="${height}" style="--sway-time:${4 + position % 3}s;--sway-delay:${-position % 5}s;left:calc(${position}% + ${offset}px);height:${height}px;z-index:${layerAt(depth)}">${plantArt(color,position)}</i>`;
+  return `<i data-position="${position}" data-offset="${offset}" data-height="${height}" style="--stem-lean:${1.1 * Math.sin(position)}deg;--sway-time:${4 + position % 3}s;--sway-delay:${-position % 5}s;left:calc(${position}% + ${offset}px);height:${height}px;z-index:${layerAt(depth)}">${plantArt(color,position,height)}</i>`;
  }).join('');
  const seedOptions = seeds.map(({name,color}, i) => `<button class="tile" data-plant-seed="${i}"><span aria-hidden="true" style="color:${color}">✿</span>${name}<small>${state.seedStock[i]} 份</small></button>`).join('');
  const seedCards = byId('plant-seeds');
