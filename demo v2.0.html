@@ -439,15 +439,19 @@ function knockGlass(event) {
   }
  } catch { /* The ripple still works if audio is unavailable. */ }
 }
-function swimHeading(dx,dy,previous = {}) {
+function swimHeading(dx,dy,previous = {},elapsed = 16) {
  const facing = previous.direction ?? 1;
- const tilt = (previous.pitch ?? 0) * facing;
- if (Math.hypot(dx,dy) < .015) return {direction:facing,pitch:tilt * facing};
- const direction = Math.abs(dx) > Math.max(.025,Math.abs(dy) * .28) ? Math.sign(dx) : facing;
+ const tilt = previous.tilt ?? (previous.pitch ?? 0) * facing;
+ const moving = Math.hypot(dx,dy) >= .015;
+ const direction = moving && Math.abs(dx) > Math.max(.025,Math.abs(dy) * .28) ? Math.sign(dx) : facing;
  const limit = 35 * Math.PI / 180;
- const targetTilt = Math.max(-limit,Math.min(limit,Math.atan2(dy,Math.abs(dx))));
+ const targetTilt = moving ? Math.max(-limit,Math.min(limit,Math.atan2(dy,Math.abs(dx)))) : tilt;
  const nextTilt = tilt + (targetTilt - tilt) * .22;
- return {direction,pitch:nextTilt * direction};
+ const from = previous.turn ?? facing;
+ const step = Math.min(Math.abs(direction - from),elapsed * 2 / 240);
+ const turn = from + Math.sign(direction - from) * step;
+ const scale = Math.sin(turn * Math.PI / 2);
+ return {direction,tilt:nextTilt,turn,scale,pitch:nextTilt * scale};
 }
 
 function swim(now) {
@@ -526,12 +530,12 @@ function swim(now) {
    const targetDepth = doorwayDepth ?? (y + button.offsetHeight / 2) / tank.clientHeight + 0.31 * Math.sin(angle * 0.73 + index);
    const depth = origin.depth === undefined ? targetDepth : origin.depth + (targetDepth - origin.depth) * (1 - Math.exp(-elapsed / 160));
    const partner = pass && positions.get(pass.giver === index ? pass.fish : pass.giver);
-   const {direction,pitch} = partner ? swimHeading(partner.x - x,partner.y - y,origin) : swimHeading(x - origin.x,y - origin.y,origin);
-   positions.set(index, {x,y,direction,pitch,time:now,angle,depth,wander});
+   const heading = partner ? swimHeading(partner.x - x,partner.y - y,origin,elapsed) : swimHeading(x - origin.x,y - origin.y,origin,elapsed);
+   positions.set(index, {x,y,...heading,time:now,angle,depth,wander});
    button.style.left = `${x}px`;
    button.style.top = `${y}px`;
    button.style.zIndex = layerAt(depth);
-   button.firstElementChild.style.transform = `rotate(${pitch}rad) scaleX(${direction})`;
+   button.firstElementChild.style.transform = `rotate(${heading.pitch}rad) scaleX(${heading.scale})`;
   }
   moveToys(now,tank);
   swayPlants(tank);
@@ -579,7 +583,7 @@ function paintShrimp(shrimp,index) {
  body.style.top = `${(shrimp.y ?? .91) * 100}%`;
  body.style.setProperty('--shrimp-scale',shrimp.size);
  body.style.setProperty('--pitch',`${shrimp.pitch ?? 0}rad`);
- body.style.setProperty('--facing',-(shrimp.direction ?? -1));
+ body.style.setProperty('--facing',-(shrimp.scale ?? shrimp.direction ?? -1));
  shell.hidden = !shrimp.shell;
  if (shrimp.shell) {
   shell.style.left = `${shrimp.shell.x * 100}%`;
@@ -619,7 +623,7 @@ function moveShrimp(now,tank) {
   const step = Math.min(1,elapsed * maxSpeed * (climbing ? .42 : 1) / (distance || 1),elapsed * 2);
   shrimp.x += dx * step;
   shrimp.y += dy * step;
-  Object.assign(shrimp,swimHeading(dx * step * width,dy * step * height,shrimp));
+  Object.assign(shrimp,swimHeading(dx * step * width,dy * step * height,shrimp,elapsed * 1000));
   if (shrimp.shell) {
    for (const [fish,position] of positions) {
     const resident = state.fish[fish];
@@ -1499,10 +1503,11 @@ function drawGame(game) {
   if (kind !== 3 || actor.done) {
    const role = kind === 0 || kind === 2 ? i === game.lead ? ' active' : ' bystander' : '';
    const previous = actor.previous ?? actor;
-   const heading = swimHeading((actor.x - previous.x) * gameField.clientWidth,(actor.y - previous.y) * gameField.clientHeight,actor.heading);
-   actor.previous = {x:actor.x,y:actor.y};
+   const elapsed = (game.time - (previous.time ?? game.time)) * 1000;
+   const heading = swimHeading((actor.x - previous.x) * gameField.clientWidth,(actor.y - previous.y) * gameField.clientHeight,actor.heading,elapsed);
+   actor.previous = {x:actor.x,y:actor.y,time:game.time};
    actor.heading = heading;
-   pieces.push(sprite('game-fish' + role,actor.x,actor.y,`<span style="display:block;transform:rotate(${heading.pitch}rad) scaleX(${heading.direction})">${fishIcon(actor.index)}</span>`));
+   pieces.push(sprite('game-fish' + role,actor.x,actor.y,`<span style="display:block;transform:rotate(${heading.pitch}rad) scaleX(${heading.scale})">${fishIcon(actor.index)}</span>`));
   }
   else if (glimpse) pieces.push(sprite('game-object',actor.x,actor.y,'〰'));
  });
