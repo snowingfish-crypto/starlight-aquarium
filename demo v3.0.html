@@ -279,7 +279,7 @@ function aquariumLamp(mode,now = Date.now()) {
  if (now >= rainbowUntil) {
   const choice = Math.floor(Math.random() * (rainbowIndex < 0 ? colors : colors - 1));
   rainbowIndex = rainbowIndex < 0 || choice < rainbowIndex ? choice : choice + 1;
-  rainbowUntil = now + 15000;
+  rainbowUntil = now + 5000;
  }
  return lights[rainbowIndex];
 }
@@ -638,21 +638,21 @@ const shrimpRoutes = new WeakMap();
 function moveShrimp(now,tank) {
  const {clientWidth:width,clientHeight:height} = tank;
  if (!width || !height) return;
- const maxSpeed = Math.hypot(.47 * Math.max(0,width - 85),.221 * Math.max(0,height - 50)) / 8;
+ const maxSpeed = Math.hypot(.47 * Math.max(0,width - 85),.221 * Math.max(0,height - 50)) / 16;
  let ateShell = false;
  for (const [index,shrimp] of state.shrimp.filter(shrimp => shrimp.visible).entries()) {
   const elapsed = Math.min(50,Math.max(0,now - (shrimpSwimTimes.get(shrimp) ?? now))) / 1000;
   shrimpSwimTimes.set(shrimp,now);
-  if (!shrimpRoutes.has(shrimp)) shrimpRoutes.set(shrimp,{offset:Math.random() * 175,perch:Math.random()});
+  if (!shrimpRoutes.has(shrimp)) shrimpRoutes.set(shrimp,{offset:Math.random() * 190,perch:Math.random()});
   const route = shrimpRoutes.get(shrimp);
   const time = now / 1000 + route.offset;
-  const cycle = Math.floor(time / 175);
-  const phase = time % 175;
+  const cycle = Math.floor(time / 190);
+  const phase = time % 190;
   const leaf = byId('plants').children[(cycle + index) % state.stems.length];
   const climbing = leaf && phase < 95;
   const onTube = phase >= 95 && phase < 155;
   let x = .5 + .34 * Math.sin(time / 13);
-  let y = phase < 166 ? .72 + .08 * Math.cos(time / 7) : .92;
+  let y = phase < 155 ? .72 + .08 * Math.cos(time / 7) : .92;
   if (climbing) {
    const style = getComputedStyle(leaf);
    const matrix = new DOMMatrixReadOnly(style.transform === 'none' ? undefined : style.transform);
@@ -666,6 +666,8 @@ function moveShrimp(now,tank) {
    const perch = .23 + .48 * ((route.perch + cycle * .37) % 1);
    const crawl = Math.min(1,Math.max(0,(phase - 135) / 18));
    y = (perch + .095 * Math.sin(crawl * Math.PI * 2)) * (height - 40) / height;
+  } else if (phase < 180 && phase >= 155) {
+   x = (17 + Math.min(18,(phase - 155) * .72)) / width;
   }
   shrimp.x ??= .25 + index * .22;
   shrimp.y ??= .91;
@@ -921,6 +923,15 @@ function plantArt(color,position) {
  return `<svg class="plant-stem" viewBox="0 0 70 112" preserveAspectRatio="none" aria-hidden="true"><path d="M35 111Q32 66 35 15" fill="none" stroke="${red ? '#a95146' : '#82934a'}" stroke-width="2"/>${leaves}</svg>`;
 }
 
+function paintLamp() {
+ const [lamp,glow,water] = aquariumLamp(state.light);
+ const tank = byId('tank');
+ tank.classList.toggle('lamp-off',state.light < 0);
+ tank.style.setProperty('--glow',`color-mix(in srgb, ${glow}, #92959b 15%)`);
+ tank.style.setProperty('--water',water);
+ return lamp;
+}
+
 function render() {
  renderShrimp();
  renderInventory();
@@ -937,10 +948,7 @@ function render() {
   byId('roster').innerHTML = roster;
   byId('roster').dataset.content = roster;
  }
- const [lamp,glow,water] = aquariumLamp(state.light);
- byId('tank').classList.toggle('lamp-off',state.light < 0);
- byId('tank').style.setProperty('--glow', `color-mix(in srgb, ${glow}, #92959b 15%)`);
- byId('tank').style.setProperty('--water', water);
+ const lamp = paintLamp();
  for (const button of byId('light').children) button.setAttribute('aria-pressed', Number(button.dataset.light) === state.light);
  byId('credits').textContent = `余额 ${state.credits} 星币 · 互动提升愉悦时获得 1 星币`;
  const options = foods.map(({name}, i) => `<button class="tile" data-bag-food="${i}" aria-pressed="${i === state.foodChoice}"><span aria-hidden="true">${foodIcons[i]}</span>${name}<small>${state.stock[i]} 份</small></button>`).join('');
@@ -1005,7 +1013,7 @@ function render() {
    (state.stems.some(stem => stem.maturity < 100) ? '覆盖已满，水草仍在长高' : '覆盖已满，水草已长成') :
    `水草生长 +${state.light < 0 ? .6 : minutes ? 12 : 6}%/小时`;
  const averageHeight = state.stems.length ? `水草平均成熟度 ${(state.stems.reduce((sum,stem) => sum + stem.maturity,0) / state.stems.length).toFixed(1)}%` : '';
- byId('water').textContent = [state.light < 0 ? '关灯' : state.light === rainbowMode ? `随机彩灯 · ${lamp}` : `${lamp}灯`, growth, averageHeight, state.plants > 75 ? '水草过密，耗氧增加' : '', minutes ? `生长加速剩 ${minutes} 分钟` : ''].filter(Boolean).join(' · ');
+ byId('water').textContent = [state.light < 0 ? '关灯' : state.light === rainbowMode ? '随机彩灯' : `${lamp}灯`, growth, averageHeight, state.plants > 75 ? '水草过密，耗氧增加' : '', minutes ? `生长加速剩 ${minutes} 分钟` : ''].filter(Boolean).join(' · ');
  byId('name').innerHTML = fishIcon(selected) + escapeHtml(fishName(selected));
  byId('bio').textContent = `${profile.kind} · 喜欢${profile.toy} · 爱吃${foods[selected + 1].name} · 偏好 ${preferredTemp(selected).join('–')} °C${fish.away ? ` · 离家原因：${fish.reason}` : ''}`;
  byId('stats').innerHTML = [['饱食', fish.food], ['愉悦', fish.mood]].map(([label,value]) => `<label class="meter">${label}<span>${Math.ceil(value)}%</span><progress max="100" value="${value}"></progress></label>`).join('');
@@ -1677,6 +1685,9 @@ document.addEventListener('visibilitychange', () => {
 refresh(true);
 byId('status').textContent = '选一条鱼，看看它喜欢什么。';
 setInterval(refresh, 15000);
+setInterval(() => {
+ if (!document.hidden && state.light === rainbowMode && Date.now() >= rainbowUntil) paintLamp();
+},250);
 requestAnimationFrame(swim);
 </script>
 <style>[hidden]{display:none!important}</style>
