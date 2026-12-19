@@ -645,12 +645,15 @@ function moveShrimp(now,tank) {
   shrimpSwimTimes.set(shrimp,now);
   if (!shrimpRoutes.has(shrimp)) shrimpRoutes.set(shrimp,{offset:Math.random() * 190,perch:Math.random()});
   const route = shrimpRoutes.get(shrimp);
-  const time = now / 1000 + route.offset;
+  route.time ??= now / 1000 + route.offset;
+  const time = route.time;
   const cycle = Math.floor(time / 190);
   const phase = time % 190;
   const leaf = byId('plants').children[(cycle + index) % state.stems.length];
   const climbing = leaf && phase < 95;
   const onTube = phase >= 95 && phase < 155;
+  const surface = climbing ? state.stems[(cycle + index) % state.stems.length] : onTube ? 'airline' : null;
+  const floor = .94;
   let x = .5 + .34 * Math.sin(time / 13);
   let y = phase < 155 ? .72 + .08 * Math.cos(time / 7) : .92;
   if (climbing) {
@@ -671,14 +674,34 @@ function moveShrimp(now,tank) {
   }
   shrimp.x ??= .25 + index * .22;
   shrimp.y ??= .91;
-  const dx = x - shrimp.x;
+  const startX = shrimp.x;
+  const startY = shrimp.y;
+  if (route.surface !== surface) route.surface = null;
+  const baseX = climbing ? Number(leaf.dataset.position) / 100 + Number(leaf.dataset.offset) / width : x;
+  if (surface && shrimp.y >= floor - 2 / height && Math.abs(shrimp.x - baseX) * width < 3) route.surface = surface;
+  const attached = Boolean(route.surface);
+  if (!surface || attached) route.time += elapsed;
+  const dx = (surface && !attached ? baseX : x) - shrimp.x;
   const dy = y - shrimp.y;
   const distance = Math.hypot(dx * width,dy * height);
-  const step = Math.min(1,elapsed * maxSpeed * (climbing ? .48 : 1) / (distance || 1),elapsed * 2);
-  shrimp.x += dx * step;
-  shrimp.y += dy * step;
-  const resting = ((climbing && phase < 68) || (onTube && phase < 135)) && distance < 10;
-  Object.assign(shrimp,swimHeading(resting ? 0 : dx * step * width,resting ? 0 : dy * step * height,shrimp,elapsed * 1000));
+  if (attached) {
+   const step = Math.min(1,elapsed * maxSpeed * .48 / (distance || 1),elapsed * 2);
+   shrimp.x += dx * step;
+   shrimp.y += dy * step;
+   route.sinkSpeed = 0;
+  } else if (shrimp.y >= floor) {
+   shrimp.x += Math.sign(dx) * Math.min(Math.abs(dx),maxSpeed * .8 * elapsed / width);
+   route.sinkSpeed = 0;
+  } else {
+   const intent = distance || 1;
+   const thrust = maxSpeed * .28;
+   const terminal = maxSpeed * .78 + thrust * dy * height / intent;
+   route.sinkSpeed = (route.sinkSpeed ?? 0) + (terminal - (route.sinkSpeed ?? 0)) * (1 - Math.exp(-elapsed * 3));
+   shrimp.x += Math.sign(dx) * Math.min(Math.abs(dx),thrust * Math.abs(dx * width) / intent * elapsed / width);
+   shrimp.y = Math.min(floor,shrimp.y + route.sinkSpeed * elapsed / height);
+  }
+  const resting = attached && ((climbing && phase < 68) || (onTube && phase < 135)) && distance < 10;
+  Object.assign(shrimp,swimHeading(resting ? 0 : (shrimp.x - startX) * width,resting ? 0 : (shrimp.y - startY) * height,shrimp,elapsed * 1000));
   if (shrimp.shell) {
    for (const [fish,position] of positions) {
     const resident = state.fish[fish];
