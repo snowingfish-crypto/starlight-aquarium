@@ -51,7 +51,7 @@ dialog::backdrop{background:#050911b8}.dialog-head{display:flex;justify-content:
 .airline{position:absolute;inset:0 auto 40px 0;width:56px;height:calc(100% - 40px);pointer-events:none;z-index:2}
 .device .power{fill:#647488}.device[aria-pressed=true] .power{fill:#90ffe0}
 .tank-props{position:absolute;inset:0;pointer-events:none}
-.shrimp{position:absolute;width:39px;overflow:visible;z-index:84;pointer-events:none;transform:translate(-50%,-50%) scale(var(--shrimp-scale,1))}
+.shrimp{position:absolute;width:39px;overflow:visible;z-index:84;pointer-events:none;transform:translate(-50%,-50%) rotate(var(--pitch,0deg)) scaleX(var(--facing,1)) scale(var(--shrimp-scale,1))}
 .shrimp.shell{color:white;opacity:.5;z-index:72}
 .shrimp-shop-icon{width:46px;height:32px}
 .tank-props svg{width:66px;height:66px;filter:drop-shadow(0 3px 4px #081427);pointer-events:auto;cursor:grab;touch-action:none}
@@ -439,6 +439,12 @@ function knockGlass(event) {
   }
  } catch { /* The ripple still works if audio is unavailable. */ }
 }
+function swimHeading(dx,dy,previous = {}) {
+ if (Math.hypot(dx,dy) < .015) return {direction:previous.direction ?? 1,pitch:previous.pitch ?? 0};
+ const direction = Math.abs(dx) < Math.abs(dy) * .15 ? previous.direction ?? 1 : Math.sign(dx);
+ return {direction,pitch:Math.atan2(dy,Math.abs(dx)) * direction};
+}
+
 function swim(now) {
  requestAnimationFrame(swim);
  const reacting = knock && now - knock.start < 2000;
@@ -515,16 +521,16 @@ function swim(now) {
    const targetDepth = doorwayDepth ?? (y + button.offsetHeight / 2) / tank.clientHeight + 0.31 * Math.sin(angle * 0.73 + index);
    const depth = origin.depth === undefined ? targetDepth : origin.depth + (targetDepth - origin.depth) * (1 - Math.exp(-elapsed / 160));
    const partner = pass && positions.get(pass.giver === index ? pass.fish : pass.giver);
-   const direction = partner ? (Math.sign(partner.x - x) || 1) : Math.abs(x - origin.x) < 0.02 ? origin.direction ?? 1 : Math.sign(x - origin.x);
-   positions.set(index, {x,y,direction,time:now,angle,depth,wander});
+   const {direction,pitch} = partner ? swimHeading(partner.x - x,partner.y - y,origin) : swimHeading(x - origin.x,y - origin.y,origin);
+   positions.set(index, {x,y,direction,pitch,time:now,angle,depth,wander});
    button.style.left = `${x}px`;
    button.style.top = `${y}px`;
    button.style.zIndex = layerAt(depth);
-   button.firstElementChild.style.transform = `scaleX(${direction})`;
+   button.firstElementChild.style.transform = `rotate(${pitch}rad) scaleX(${direction})`;
   }
   moveToys(now,tank);
-  moveShrimp(now,tank);
   swayPlants(tank);
+  moveShrimp(now,tank);
  }
 }
 
@@ -567,6 +573,8 @@ function paintShrimp(shrimp,index) {
  body.style.left = `${(shrimp.x ?? .25 + index * .22) * 100}%`;
  body.style.top = `${(shrimp.y ?? .91) * 100}%`;
  body.style.setProperty('--shrimp-scale',shrimp.size);
+ body.style.setProperty('--pitch',`${shrimp.pitch ?? 0}rad`);
+ body.style.setProperty('--facing',-(shrimp.direction ?? -1));
  shell.hidden = !shrimp.shell;
  if (shrimp.shell) {
   shell.style.left = `${shrimp.shell.x * 100}%`;
@@ -586,11 +594,18 @@ function moveShrimp(now,tank) {
   shrimpSwimTimes.set(shrimp,now);
   const time = now / 1000 + index * 7;
   const phase = time % 95;
-  const stem = state.stems[(Math.floor(time / 95) + index) % state.stems.length];
-  const climbing = stem && phase < 72;
-  const x = climbing ? stem.position / 100 + .012 * Math.sin(time / 3) : .5 + .37 * Math.sin(time / 9);
-  const plantHeight = climbing ? (22 + stem.maturity * 1.3) / height : 0;
-  const y = climbing ? .94 - plantHeight * (.45 - .4 * Math.cos(phase / 4)) : phase < 83 ? .68 + .12 * Math.cos(time / 4) : .92;
+  const leaf = byId('plants').children[(Math.floor(time / 95) + index) % state.stems.length];
+  const climbing = leaf && phase < 72;
+  let x = .5 + .37 * Math.sin(time / 9);
+  let y = phase < 83 ? .68 + .12 * Math.cos(time / 4) : .92;
+  if (climbing) {
+   const style = getComputedStyle(leaf);
+   const matrix = new DOMMatrixReadOnly(style.transform === 'none' ? undefined : style.transform);
+   const tilt = Math.atan2(matrix.b,matrix.a) + (parseFloat(style.rotate) || 0) * Math.PI / 180;
+   const climb = Number(leaf.dataset.height) * (.45 - .4 * Math.cos(phase / 4));
+   x = Number(leaf.dataset.position) / 100 + (Number(leaf.dataset.offset) + Math.sin(tilt) * climb) / width;
+   y = (height - 10 - Math.cos(tilt) * climb) / height;
+  }
   shrimp.x ??= .25 + index * .22;
   shrimp.y ??= .91;
   const dx = x - shrimp.x;
@@ -599,6 +614,7 @@ function moveShrimp(now,tank) {
   const step = Math.min(1,elapsed * maxSpeed * (climbing ? .42 : 1) / (distance || 1),elapsed * 2);
   shrimp.x += dx * step;
   shrimp.y += dy * step;
+  Object.assign(shrimp,swimHeading(dx * step * width,dy * step * height,shrimp));
   if (shrimp.shell) {
    for (const [fish,position] of positions) {
     const resident = state.fish[fish];
@@ -1477,7 +1493,11 @@ function drawGame(game) {
   const glimpse = Math.sin(game.time * 2.4 + i * 1.7) > .57 || game.time > 22;
   if (kind !== 3 || actor.done) {
    const role = kind === 0 || kind === 2 ? i === game.lead ? ' active' : ' bystander' : '';
-   pieces.push(sprite('game-fish' + role,actor.x,actor.y,fishIcon(actor.index)));
+   const previous = actor.previous ?? actor;
+   const heading = swimHeading((actor.x - previous.x) * gameField.clientWidth,(actor.y - previous.y) * gameField.clientHeight,actor.heading);
+   actor.previous = {x:actor.x,y:actor.y};
+   actor.heading = heading;
+   pieces.push(sprite('game-fish' + role,actor.x,actor.y,`<span style="display:block;transform:rotate(${heading.pitch}rad) scaleX(${heading.direction})">${fishIcon(actor.index)}</span>`));
   }
   else if (glimpse) pieces.push(sprite('game-object',actor.x,actor.y,'〰'));
  });
