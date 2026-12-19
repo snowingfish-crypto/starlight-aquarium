@@ -440,9 +440,14 @@ function knockGlass(event) {
  } catch { /* The ripple still works if audio is unavailable. */ }
 }
 function swimHeading(dx,dy,previous = {}) {
- if (Math.hypot(dx,dy) < .015) return {direction:previous.direction ?? 1,pitch:previous.pitch ?? 0};
- const direction = Math.abs(dx) < Math.abs(dy) * .15 ? previous.direction ?? 1 : Math.sign(dx);
- return {direction,pitch:Math.atan2(dy,Math.abs(dx)) * direction};
+ const facing = previous.direction ?? 1;
+ const tilt = (previous.pitch ?? 0) * facing;
+ if (Math.hypot(dx,dy) < .015) return {direction:facing,pitch:tilt * facing};
+ const direction = Math.abs(dx) > Math.max(.025,Math.abs(dy) * .28) ? Math.sign(dx) : facing;
+ const limit = 35 * Math.PI / 180;
+ const targetTilt = Math.max(-limit,Math.min(limit,Math.atan2(dy,Math.abs(dx))));
+ const nextTilt = tilt + (targetTilt - tilt) * .22;
+ return {direction,pitch:nextTilt * direction};
 }
 
 function swim(now) {
