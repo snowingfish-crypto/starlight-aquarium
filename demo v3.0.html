@@ -152,6 +152,9 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
 .plant-stem{width:100%;height:100%;overflow:visible}
 .glass-aquarium .tank-props .facility{width:clamp(105px,22vw,148px)}
 .glass-aquarium .tank-props .rock{width:var(--rock-width);height:auto}
+.layout-controls{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:10px 0}
+.layout-controls label{display:flex;align-items:center;gap:6px}
+.tank-props svg[data-arranging]{filter:drop-shadow(0 0 6px #b7ffdf)}
 </style>
 <header><h1>星光鱼缸 <small>v3.0</small></h1><div><small id="save"></small> <button id="mute" aria-pressed="false">静音</button> <button id="reset">重置</button></div></header>
 <main>
@@ -165,7 +168,13 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
     <button id="open-shop"><span aria-hidden="true">🛒</span> 商店</button>
     <button id="open-bag"><span aria-hidden="true">🎒</span> 背包</button>
     <button id="open-play"><span aria-hidden="true">🎮</span> 一起玩</button>
+    <button id="toggle-layout" aria-controls="layout-controls" aria-pressed="false">布置模式</button>
    </div>
+  </div>
+  <div class="layout-controls" id="layout-controls" hidden>
+   <label>物件 <select id="layout-prop"></select></label>
+   <button id="layer-back">往后一层</button><button id="layer-front">往前一层</button>
+   <small id="layout-depth" aria-live="polite"></small>
   </div>
   <div class="glass-aquarium"><div class="tank-hood" aria-hidden="true"></div>
   <div class="tank" id="tank"><div class="tank-waterline"></div><div class="sand" id="sand"></div>
@@ -317,7 +326,7 @@ const propShapes = [
  '<defs><radialGradient id="bubble-ball-fill" cx="34%" cy="28%"><stop stop-color="#e3ffff"/><stop offset=".52" stop-color="#78d5ee" stop-opacity=".7"/><stop offset="1" stop-color="#346da7" stop-opacity=".92"/></radialGradient></defs><circle cx="24" cy="24" r="19" fill="url(#bubble-ball-fill)" stroke="#c2f8ff" stroke-width="1.4"/><path d="M11 21a14 14 0 0 1 13-11" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".8"/><path d="M25 40a16 16 0 0 0 14-9" fill="none" stroke="#a3aaff" stroke-width="2"/>',
  '',
  '<circle cx="24" cy="27" r="14" fill="#a9a6da" stroke="#e7ddff" stroke-width="2"/><path d="m13 24 22 7M16 17l19 6m-14-9-6 24m14-24-6 26m13-20-5 18" fill="none" stroke="#635d98"/>',
- '<path d="M7 23 24 10l17 13v18H37V31a13 9 0 0 0-26 0v10H7Z" fill="#8b7967" stroke="#d6bc98" stroke-width="1.4"/><rect data-door x="11" y="25" width="26" height="16" fill="none"/>',
+ '<path d="M7 22 24 13l17 9v19H37V31a13 9 0 0 0-26 0v10H7Z" fill="#f2bf70" stroke="#bc704b" stroke-width="1.3"/><path d="M4 23 24 8l20 15-3 3-17-12L7 26Z" fill="#d85c55" stroke="#873d49" stroke-width="1.2"/><path d="M21 19h6v5h-6Z" fill="#69c8d6" stroke="#fff0b6"/><path d="M7 37h4v4H7Zm30 0h4v4h-4Z" fill="#6aa991"/><rect data-door x="11" y="25" width="26" height="16" fill="none"/>',
  '<path d="M19 28v-8h16v9M24 20v-5h7v5" fill="#ede4c3" stroke="#959986"/><path d="M24 16h7v3h-7z" fill="#cf5543"/><path d="M6 29q8 0 14 2h22l-6 8H13Z" fill="#fff1ce" stroke="#9b9e86"/><path d="M10 34h30l-4 5H13Z" fill="#438b96"/><path d="M23 24h3m3 0h3m-11 9h3m3 0h3m3 0h3" stroke="#408694" stroke-width="1.4"/>'
 ];
 const seedPrice = 2;
@@ -340,7 +349,7 @@ function shrimpIcon(className,color) {
 function freshState() {
  const stems = [[1,30,88],[1,39,94],[1,47,71],[0,60,78],[0,70,96],[0,81,88],[0,90,72]].map(([color,position,maturity]) => ({color,position,maturity,size:10}));
  return {fish:species.map(() => ({food:85, mood:85, away:false})), clean:80, plants:70,
-  stems, seedStock:[0,0], ownedToys:[5,6,8], rockLayout:true, muted:false, storedFacilities:[], shrimp:[], facilityX:{5:57}, darkHours:0, boostUntil:0, boosts:0,
+  stems, seedStock:[0,0], ownedToys:[5,6,8], rockLayout:true, muted:false, storedFacilities:[], shrimp:[], facilityX:{5:57}, propLayers:{}, darkHours:0, boostUntil:0, boosts:0,
   temp:20, dissolved:8, devices:{oxygen:{on:true,level:1},heater:{on:false,level:1}},
   light:7, stock:foods.map((_, index) => index === 0 ? 5 : 0), credits:18, foodChoice:0, time:Date.now()};
 }
@@ -365,6 +374,7 @@ if (!state.rockLayout) {
  state.rockLayout = true;
 }
 state.storedFacilities ??= [];
+state.propLayers ??= {};
 state.shrimp ??= [];
 state.shrimp.forEach((shrimp,index) => { shrimp.visible ??= index < visibleShrimpLimit; });
 state.facilityX ??= {};
@@ -462,10 +472,20 @@ function save() {
  byId('save').textContent = storageWorks ? '已保存到本机' : '浏览器无法保存进度';
 }
 
+function randomFishSpawns() {
+ const columns = species.map((_,index) => index);
+ for (let i = columns.length - 1; i > 0; i--) {
+  const j = Math.floor(Math.random() * (i + 1));
+  [columns[i],columns[j]] = [columns[j],columns[i]];
+ }
+ return columns.map(column => ({x:.08 + .84 * (column + Math.random()) / columns.length,y:.1 + Math.random() * .55}));
+}
+
+let fishSpawns = randomFishSpawns();
 function fishButton(index) {
- const {x,y} = species[index];
+ const {x,y} = fishSpawns[index];
  const name = escapeHtml(fishName(index));
- return `<button class="fish" data-fish="${index}" aria-label="${name}" aria-pressed="${selected === index}" style="left:${x}%;top:${y}%">${fishIcon(index)}</button>`;
+ return `<button class="fish" data-fish="${index}" aria-label="${name}" aria-pressed="${selected === index}" style="left:${x * 100}%;top:${y * 100}%">${fishIcon(index)}</button>`;
 }
 
 function fishIcon(index) {
@@ -565,7 +585,8 @@ function swim(now) {
    const height = tank.clientHeight - button.offsetHeight;
    let x = Math.max(0,Math.min(width,(0.5 + 0.42 * Math.sin(angle) + wander.x) * width));
    let y = Math.max(0,Math.min(height,(0.48 + 0.16 * Math.sin(angle * 1.7 + index) + (index - 2) * 0.11 + wander.y) * height));
-   const origin = previous ?? {x,y};
+   const spawn = fishSpawns[index];
+   const origin = previous ?? {x:spawn.x * width,y:spawn.y * height};
    const pass = [...toyMotion.values()].find(toy => toy.flight?.start > now && (toy.flight.giver === index || toy.flight.fish === index))?.flight;
    const scared = reacting && knock.scared === index;
    const visitClock = now + index * 4600;
@@ -597,7 +618,7 @@ function swim(now) {
     const travel = Math.max(0,Math.min(1,(visitTime - 1900) / 4600));
     const progress = index % 2 ? 1 - travel : travel;
     const direction = (Math.floor(visitClock / 26000) + index) % 2 ? -1 : 1;
-    doorwayDepth = propDepth[4] + direction * (travel - 0.5) * 0.26;
+    doorwayDepth = placementDepth(4) + direction * (travel - 0.5) * 0.26;
     const span = opening.width + button.offsetWidth * 1.4;
     const doorX = opening.left - tankRect.left - button.offsetWidth * 1.2;
     const doorY = opening.top - tankRect.top + (opening.height - button.offsetHeight) / 2;
@@ -647,6 +668,10 @@ function swayPlants(tank) {
 
 function facilityPlaced(index) {
  return state.ownedToys.includes(index) && !state.storedFacilities.includes(index);
+}
+
+function placementDepth(index) {
+ return state.propLayers[index] ?? propDepth[index];
 }
 
 function renderShrimp() {
@@ -815,7 +840,7 @@ function renderInventory() {
   const rock = rocks.get(i);
   const x = state.facilityX[i] ?? rock?.x ?? [0,46,0,57,28,72][i];
   const viewBox = rock ? '0 0 48 32' : i >= 4 ? '3 7 42 36' : '0 0 48 48';
-  return `<svg class="${rock ? 'facility rock' : i >= 4 ? 'facility' : ''}" data-prop="${i}" style="--prop-x:${x}%;--rock-width:${rock?.width ?? 0}px;z-index:${layerAt(propDepth[i])}" viewBox="${viewBox}" role="img" aria-label="${toys[i]}"><title>${toys[i]}</title>${rock ? rockArt(i) : propShapes[i]}</svg>`;
+  return `<svg class="${rock ? 'facility rock' : i >= 4 ? 'facility' : ''}" data-prop="${i}" style="--prop-x:${x}%;--rock-width:${rock?.width ?? 0}px;z-index:${layerAt(placementDepth(i))}" viewBox="${viewBox}" role="img" aria-label="${toys[i]}"><title>${toys[i]}</title>${rock ? rockArt(i) : propShapes[i]}</svg>`;
  }).join('');
  if (!facilityDrag && props.dataset.content !== visible) {
   props.innerHTML = visible;
@@ -825,8 +850,54 @@ function renderInventory() {
 
 const propLayer = byId('tank-props');
 let facilityDrag;
+let arranging = false;
+let layoutSelection;
 const toyMotion = new Map();
 const foodTargets = new Map();
+
+function renderLayoutControls() {
+ byId('toggle-layout').setAttribute('aria-pressed',String(arranging));
+ byId('layout-controls').hidden = !arranging;
+ const visible = state.ownedToys.filter(facilityPlaced);
+ if (!visible.includes(layoutSelection)) layoutSelection = visible[0];
+ const select = byId('layout-prop');
+ const content = visible.map(index => `<option value="${index}">${toys[index]}</option>`).join('');
+ if (select.dataset.content !== content) {
+  select.innerHTML = content;
+  select.dataset.content = content;
+ }
+ select.value = layoutSelection ?? '';
+ select.disabled = !visible.length;
+ const depth = layoutSelection === undefined ? undefined : placementDepth(layoutSelection);
+ byId('layer-back').disabled = depth === undefined || depth <= .12;
+ byId('layer-front').disabled = depth === undefined || depth >= .96;
+ byId('layout-depth').textContent = depth === undefined ? '缸里没有可布置的物件。' : `前后位置 ${Math.round(depth * 100)}%`;
+ for (const prop of propLayer.querySelectorAll('[data-prop]')) {
+  prop.toggleAttribute('data-arranging',arranging && Number(prop.dataset.prop) === layoutSelection);
+ }
+}
+
+byId('toggle-layout').onclick = () => {
+ arranging = !arranging;
+ if (arranging) for (const motion of toyMotion.values()) {
+  motion.holder = undefined;
+  motion.flight = undefined;
+ }
+ renderLayoutControls();
+};
+byId('layout-prop').onchange = event => {
+ layoutSelection = Number(event.target.value);
+ renderLayoutControls();
+};
+function shiftPropLayer(amount) {
+ if (layoutSelection === undefined) return;
+ state.propLayers[layoutSelection] = Math.max(.12,Math.min(.96,placementDepth(layoutSelection) + amount));
+ save();
+ renderInventory();
+ renderLayoutControls();
+}
+byId('layer-back').onclick = () => shiftPropLayer(-.08);
+byId('layer-front').onclick = () => shiftPropLayer(.08);
 function bubbleBallTarget(now,tank) {
  const ball = toyMotion.get(1);
  if (!ball || ball.flight || ball.holder !== undefined || facilityDrag?.id === 1 || now + 3000 < ball.next) return null;
@@ -914,7 +985,7 @@ function moveToys(now,tank) {
   }
   const boost = gathering && motion.holder === undefined && motion.lastKnock !== knock &&
    Math.hypot(knock.x - motion.x,knock.y - (height - centerHeight - motion.lift)) < 140;
-  if (!motion.flight && (now >= motion.next || boost)) {
+  if (!arranging && !motion.flight && (now >= motion.next || boost)) {
    const nearby = [...positions].filter(([fish,point]) => isFree(fish) && fish !== motion.holder &&
     (!boost || fish !== knock.scared) &&
     Math.hypot(point.x + 43 - motion.x,point.y + 25 - (height - centerHeight - motion.lift)) < 74);
@@ -943,7 +1014,7 @@ function moveToys(now,tank) {
     motion.lift = 0;
     if (before >= 1) markSand(motion.x / width * 100);
    }
-   prop.style.zIndex = layerAt(motion.depth ?? propDepth[index]);
+   prop.style.zIndex = layerAt(state.propLayers[index] ?? motion.depth ?? propDepth[index]);
   }
   toyMotion.set(index,motion);
   prop.toggleAttribute('data-pass',Boolean(motion.flight));
@@ -960,10 +1031,14 @@ byId('tank').addEventListener('pointerdown', event => {
  if (event.button > 0 || facilityDrag || event.target.closest('.device')) return;
  const stack = document.elementsFromPoint?.(event.clientX,event.clientY) ?? [event.target];
  const prop = stack.map(element => element.closest('[data-prop]')).find(element => element && propLayer.contains(element));
- if (!prop) { knockGlass(event); return; }
+ if (!prop) { if (!arranging) knockGlass(event); return; }
  const tank = byId('tank').getBoundingClientRect();
  const box = prop.getBoundingClientRect();
  const id = Number(prop.dataset.prop);
+ if (arranging) {
+  layoutSelection = id;
+  renderLayoutControls();
+ }
  facilityDrag = {id,prop,pointer:event.pointerId,tank,dx:event.clientX - box.left - box.width / 2,
   dy:event.clientY - box.bottom,x:(box.left + box.width / 2 - tank.left) / tank.width * 100,lift:Math.max(0,tank.bottom - 24 - box.bottom)};
  try { propLayer.setPointerCapture?.(event.pointerId); } catch { /* Window listeners also handle uncaptured pointers. */ }
@@ -1040,6 +1115,7 @@ function render() {
  byId('mute').textContent = state.muted ? '取消静音' : '静音';
  renderShrimp();
  renderInventory();
+ renderLayoutControls();
  const fish = state.fish[selected];
  const profile = species[selected];
  const swimmers = byId('swimmers');
@@ -1412,6 +1488,9 @@ byId('reset').onclick = () => byId('reset-dialog').showModal();
 byId('confirm-reset').onclick = () => {
  state = freshState();
  selected = 0;
+ fishSpawns = randomFishSpawns();
+ arranging = false;
+ layoutSelection = undefined;
  knock = undefined;
  positions.clear();
  toyMotion.clear();
