@@ -72,7 +72,7 @@ dialog .dialog-head button{position:absolute;right:0;top:0}dialog form,dialog .a
 .fish-choices label:focus-within{outline:2px solid #8ef7ed}.fish-choices .fish-icon{width:64px}.game-icon{font-size:30px}
 .plants{display:block}.plants i{position:absolute;bottom:0;transform:translateX(-50%) rotate(-15deg)}
 .plants i{transform-origin:50% 100%;rotate:var(--fish-bend,0deg);transition:rotate .32s ease-out;animation:plant-current var(--sway-time,5s) var(--sway-delay,0s) ease-in-out infinite alternate}
-@keyframes plant-current{from{transform:translateX(-50%) rotate(-21deg)}to{transform:translateX(-50%) rotate(-9deg)}}
+@keyframes plant-current{from{transform:translateX(-50%) rotate(-15.6deg)}to{transform:translateX(-50%) rotate(-14.4deg)}}
 @media(prefers-reduced-motion:reduce){.plants i{animation-duration:10s;transition-duration:.7s}}
 .bubbles{position:absolute;left:12px;bottom:53px;pointer-events:none;z-index:115}
 .bubbles i{position:absolute;left:var(--x);bottom:0;width:var(--size);height:var(--size);border:1px solid #a5eaffbd;background:#8cd8ff24;border-radius:50%;animation:bubble var(--duration) var(--delay) infinite ease-out}
@@ -97,6 +97,8 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
 @media(max-width:740px){main{grid-template-columns:1fr}.tank{height:300px}body{padding:16px}}
 </style>
 <style>
+@property --glow{syntax:"<color>";inherits:false;initial-value:#bac6aa}
+@property --water{syntax:"<color>";inherits:false;initial-value:#344035}
 #game-dialog{width:min(680px,calc(100vw - 28px))}
 .game-field{position:relative;height:clamp(200px,43vh,360px);overflow:hidden;border:1px solid #5f8aa1;border-radius:12px;background:radial-gradient(ellipse at top,#244f69,#071c2e);touch-action:none;cursor:crosshair;margin-top:12px}
 .game-object,.game-fish,.game-door,.game-grass{position:absolute;transform:translate(-50%,-50%);pointer-events:none}
@@ -128,7 +130,8 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
 .glass-aquarium{width:min(100%,535px);margin:14px auto 20px;border:1px solid #657472;border-radius:10px 10px 7px 7px;background:#181c1b;box-shadow:0 18px 36px #0007;overflow:hidden}
 .tank-hood{height:52px;background:linear-gradient(174deg,#343a3b,#111415 75%);border-bottom:1px solid #7e9391;position:relative}
 .tank-hood::after{content:"";position:absolute;inset:auto 9% 6px;height:12px;border-radius:4px;background:repeating-linear-gradient(90deg,#090b0c 0 4px,transparent 4px 17px);opacity:.85}
-.glass-aquarium .tank{height:auto;aspect-ratio: .87;border-radius:0;border-inline:4px solid #91c7bb8c;background:radial-gradient(ellipse at 45% -5%,color-mix(in srgb,var(--glow) 58%,#dfe4a1),transparent 60%),linear-gradient(153deg,color-mix(in srgb,var(--water) 40%,#303b26),#101812 62%,#1a241a)}
+.glass-aquarium .tank{height:auto;aspect-ratio:.87;border-radius:0;border-inline:4px solid #91c7bb8c;background:radial-gradient(ellipse at 48% -9%,color-mix(in srgb,var(--glow) 48%,#87917a) 0%,transparent 64%),linear-gradient(153deg,color-mix(in srgb,var(--water) 17%,#303b26),#101812 62%,#1a241a);transition:--glow 2.5s ease,--water 2.5s ease}
+.glass-aquarium .tank.lamp-off{background:linear-gradient(160deg,#252e25,#131c17 70%)}
 .tank-waterline{position:absolute;inset:0 0 auto;height:14px;z-index:3;pointer-events:none;background:linear-gradient(#eef9c85a,#c3e7c11a 45%,transparent);border-top:2px solid #dbebbb8a}
 .tank-glass{position:absolute;inset:0;z-index:105;pointer-events:none;background:linear-gradient(99deg,#d5fff23a 0,transparent 5%,transparent 89%,#d5fff229 96%,#d5fff254 100%);box-shadow:inset 0 0 16px #ccebe526}
 .glass-aquarium .sand{inset:auto 0 0;height:13%;border-radius:35% 45% 0 0 / 10% 14% 0 0;background:radial-gradient(circle,#a99777 1px,transparent 2.5px) 0 0/9px 7px,radial-gradient(circle,#24241c 2px,transparent 3px) 4px 0/11px 9px,linear-gradient(#252525 14%,#4e4737 52%,#76634b 62%,#403224);box-shadow:0 -3px 10px #121610b8}
@@ -155,11 +158,20 @@ aside{display:grid;align-content:start;gap:12px}#stats{display:grid;gap:8px;marg
   <div class="glass-aquarium"><div class="tank-hood" aria-hidden="true"></div>
   <div class="tank" id="tank"><div class="tank-waterline"></div><div class="sand" id="sand"></div>
    <svg class="tank-hardscape" viewBox="0 0 500 130" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+     <linearGradient id="lava-sheen" x2=".8" y2="1"><stop stop-color="#15181c"/><stop offset=".47" stop-color="#424363"/><stop offset=".7" stop-color="#181c25"/><stop offset="1" stop-color="#100e15"/></linearGradient>
+     <linearGradient id="agate-sheen" x2=".7" y2="1"><stop stop-color="#eef5ea" stop-opacity=".87"/><stop offset=".52" stop-color="#aebfb6" stop-opacity=".67"/><stop offset="1" stop-color="#647a72" stop-opacity=".87"/></linearGradient>
+    </defs>
     <path fill="#231b12" stroke="#674832" stroke-width="3" d="M31 125 50 83 102 67 137 82l46 13 80-67 20-7-37 42 61-21 16 9-103 60-72 16Z"/>
     <path fill="none" stroke="#8b6042" stroke-opacity=".48" stroke-width="3" d="m57 112 48-22 45 13 54-13 48-33m-62 57 70-20 33-20"/>
     <path fill="#4f5142" stroke="#7c806a" stroke-width="2" d="m7 130 18-36 33-4 27 40Zm104 0 26-43 42 6 22 37Zm190 0 13-28 38-11 30 39Z"/>
     <path fill="#22251c" stroke="#666044" stroke-width="2" d="M358 130q-9-39 18-62 32-17 74 4 23 20 31 58Z"/>
     <path fill="none" stroke="#615b40" stroke-opacity=".66" d="M380 124q-4-28 14-48m6 49q0-31 15-53m11 54q7-22 7-49m11 50q13-20 2-44"/>
+    <path fill="url(#lava-sheen)" stroke="#52556e" d="m40 124 10-15 17-7 19 4 9 15-14 7Z M267 128l9-20 14-4 12 10 8 10-11 5Z"/>
+    <path fill="none" stroke="#716993" stroke-opacity=".7" stroke-width="1.5" d="m54 111 12-4 12 2m203 3 8-3 7 6m-229 3 14-1"/>
+    <path fill="url(#agate-sheen)" stroke="#cbd9cb" stroke-opacity=".72" d="m86 128 7-16 16-4 16 6 13 12-9 3Z m240-1 7-17 11-5 15 7 6 11-9 5Z m107-3 6-12 15-4 13 5 7 12-18 4Z"/>
+    <path fill="none" stroke="#f4f5e8" stroke-opacity=".72" stroke-width="1.7" d="M90 122q17-9 39 1m-34 2q17-7 35 1m198-5q17-10 32-3m-23 5q11-5 22-3m80-1q14-9 28-2"/>
+    <path stroke="#f5f5ea" stroke-width="2" stroke-linecap="round" d="M102 114h1m12 3h1m226-7h1m108 3h1m8 9h1"/>
    </svg>
    <div id="swimmers"></div><div class="plants" id="plants" aria-hidden="true"></div><div id="tank-props" class="tank-props"></div><div id="shrimp-layer" aria-hidden="true"></div><div class="tank-glass"></div>
    <svg class="airline" viewBox="0 0 56 300" preserveAspectRatio="none" aria-hidden="true"><path d="M12 -5v252q0 25 25 25h11v28" fill="none" stroke="#bdeeff" stroke-opacity=".33" stroke-width="5"/><path d="M12 -5v252q0 25 25 25h11v28" fill="none" stroke="#587e92" stroke-opacity=".35" stroke-width="2"/></svg>
@@ -258,6 +270,19 @@ const lights = [
  ['红','#ad495a','#4b233a'], ['橙','#bf7341','#503329'], ['黄','#b39d4c','#44402d'],
  ['绿','#3e9d71','#214438'], ['蓝','#2a6384','#173457'], ['靛','#555eb0','#272959'], ['紫','#77529c','#36234f'], ['白','#d9e5ec','#526177']
 ];
+const rainbowMode = lights.length;
+let rainbowIndex = -1;
+let rainbowUntil = 0;
+function aquariumLamp(mode,now = Date.now()) {
+ if (mode !== rainbowMode) return lights[mode] ?? ['关灯','#161e29','#111821'];
+ const colors = lights.length - 1;
+ if (now >= rainbowUntil) {
+  const choice = Math.floor(Math.random() * (rainbowIndex < 0 ? colors : colors - 1));
+  rainbowIndex = rainbowIndex < 0 || choice < rainbowIndex ? choice : choice + 1;
+  rainbowUntil = now + 15000;
+ }
+ return lights[rainbowIndex];
+}
 const foods = [
  {name:'通用颗粒', price:1}, {name:'红虫', price:3}, {name:'丰年虾', price:3},
  {name:'海藻片', price:3}, {name:'水蚤', price:3}, {name:'虾肉粒', price:3}
@@ -326,7 +351,7 @@ state.shrimp ??= [];
 state.shrimp.forEach((shrimp,index) => { shrimp.visible ??= index < visibleShrimpLimit; });
 state.facilityX ??= {};
 const lampHues = [0,28,52,147,206,235,278];
-byId('light').innerHTML = lights.map(([name], i) => `<button class="swatch" data-light="${i}" title="${name}灯" aria-label="${name}灯" style="--swatch:${name === '白' ? '#edf4f8' : `hsl(${lampHues[i]} 70% 47%)`}"></button>`).join('') + '<button class="swatch" data-light="-1" aria-label="关灯" title="关灯" style="--swatch:#273343">／</button>';
+byId('light').innerHTML = lights.map(([name], i) => `<button class="swatch" data-light="${i}" title="${name}灯" aria-label="${name}灯" style="--swatch:${name === '白' ? '#edf4f8' : `hsl(${lampHues[i]} 70% 47%)`}"></button>`).join('') + `<button class="swatch" data-light="${rainbowMode}" aria-label="随机彩灯" title="随机彩灯" style="--swatch:#273343">🌈</button><button class="swatch" data-light="-1" aria-label="关灯" title="关灯" style="--swatch:#273343">／</button>`;
 byId('fish-name').value = fishName(selected);
 byId('shop-food').innerHTML = foods.map(({name,price}, i) => `<button class="tile" data-buy="${i}"><span aria-hidden="true">${foodIcons[i]}</span>${name}<small>${price} 星币 · 一份</small></button>`).join('');
 byId('shop-shrimp').innerHTML = shrimpKinds.map(({name,color},i) => `<button class="tile" data-buy-shrimp="${i}">${shrimpIcon('shrimp-shop-icon',color)}${name}<small></small></button>`).join('');
@@ -371,16 +396,7 @@ function settleCare(hours,boostHours,protectedFish) {
  state.dissolved = Math.max(oxygenFloor,Math.min(tankOxygenLimit(state.temp),state.dissolved + hours * oxygenRate));
  if (state.plants > 0) {
   const previousCoverage = state.plants;
-  let growth = 0;
-  if (state.light < 0) {
-   const previousDark = state.darkHours;
-   state.darkHours += hours;
-   growth -= 4 * (Math.max(0,state.darkHours - 48) - Math.max(0,previousDark - 48));
-  } else {
-   state.darkHours = 0;
-   if (state.dissolved > 3) growth += 6 * (hours + boostHours);
-  }
-  if (state.dissolved <= 3) growth -= hours * 3;
+  const growth = state.dissolved <= 3 ? -hours * 3 : state.light < 0 ? .6 * hours : 6 * (hours + boostHours);
   state.plants = clamp(state.plants + growth);
   const boostHeight = state.light >= 0 && state.dissolved > 3 ? 36 * boostHours : 0;
   for (const stem of state.stems) stem.maturity = clamp(stem.maturity + growth * 2 + boostHeight);
@@ -581,7 +597,7 @@ function swayPlants(tank) {
     bend += (1 - distance / 45) * (point.direction ?? 1) * 9;
    }
   }
-  leaf.style.setProperty('--fish-bend',`${Math.max(-12,Math.min(12,bend))}deg`);
+  leaf.style.setProperty('--fish-bend',`${Math.max(-2.2,Math.min(2.2,bend * .18))}deg`);
  }
 }
 
@@ -618,6 +634,7 @@ function paintShrimp(shrimp,index) {
 }
 
 const shrimpSwimTimes = new WeakMap();
+const shrimpRoutes = new WeakMap();
 function moveShrimp(now,tank) {
  const {clientWidth:width,clientHeight:height} = tank;
  if (!width || !height) return;
@@ -626,7 +643,9 @@ function moveShrimp(now,tank) {
  for (const [index,shrimp] of state.shrimp.filter(shrimp => shrimp.visible).entries()) {
   const elapsed = Math.min(50,Math.max(0,now - (shrimpSwimTimes.get(shrimp) ?? now))) / 1000;
   shrimpSwimTimes.set(shrimp,now);
-  const time = now / 1000 + index * 7;
+  if (!shrimpRoutes.has(shrimp)) shrimpRoutes.set(shrimp,{offset:Math.random() * 175,perch:Math.random()});
+  const route = shrimpRoutes.get(shrimp);
+  const time = now / 1000 + route.offset;
   const cycle = Math.floor(time / 175);
   const phase = time % 175;
   const leaf = byId('plants').children[(cycle + index) % state.stems.length];
@@ -644,7 +663,9 @@ function moveShrimp(now,tank) {
    y = (height - 10 - Math.cos(tilt) * climb) / height;
   } else if (onTube) {
    x = 17 / width;
-   y = (.32 + ((cycle + index) % 3) * .13) * (height - 40) / height;
+   const perch = .23 + .48 * ((route.perch + cycle * .37) % 1);
+   const crawl = Math.min(1,Math.max(0,(phase - 135) / 18));
+   y = (perch + .095 * Math.sin(crawl * Math.PI * 2)) * (height - 40) / height;
   }
   shrimp.x ??= .25 + index * .22;
   shrimp.y ??= .91;
@@ -654,7 +675,8 @@ function moveShrimp(now,tank) {
   const step = Math.min(1,elapsed * maxSpeed * (climbing ? .48 : 1) / (distance || 1),elapsed * 2);
   shrimp.x += dx * step;
   shrimp.y += dy * step;
-  Object.assign(shrimp,swimHeading(dx * step * width,dy * step * height,shrimp,elapsed * 1000));
+  const resting = ((climbing && phase < 68) || (onTube && phase < 135)) && distance < 10;
+  Object.assign(shrimp,swimHeading(resting ? 0 : dx * step * width,resting ? 0 : dy * step * height,shrimp,elapsed * 1000));
   if (shrimp.shell) {
    for (const [fish,position] of positions) {
     const resident = state.fish[fish];
@@ -915,7 +937,8 @@ function render() {
   byId('roster').innerHTML = roster;
   byId('roster').dataset.content = roster;
  }
- const [lamp,glow,water] = lights[state.light] ?? ['关灯','#161e29','#111821'];
+ const [lamp,glow,water] = aquariumLamp(state.light);
+ byId('tank').classList.toggle('lamp-off',state.light < 0);
  byId('tank').style.setProperty('--glow', `color-mix(in srgb, ${glow}, #92959b 15%)`);
  byId('tank').style.setProperty('--water', water);
  for (const button of byId('light').children) button.setAttribute('aria-pressed', Number(button.dataset.light) === state.light);
@@ -978,11 +1001,11 @@ function render() {
  byId('boost').textContent = minutes ? `生长剂生效中（${state.boosts}）` : `使用生长剂（${state.boosts}）`;
  byId('boost').disabled = minutes > 0;
  const growth = !state.stems.length ? '' : state.dissolved <= 3 ? '缺氧，水草正在枯萎' :
-  state.light < 0 ? '关灯中，水草暂停生长' : state.plants >= 100 ?
+  state.plants >= 100 ?
    (state.stems.some(stem => stem.maturity < 100) ? '覆盖已满，水草仍在长高' : '覆盖已满，水草已长成') :
-   `水草生长 +${minutes ? 12 : 6}%/小时`;
+   `水草生长 +${state.light < 0 ? .6 : minutes ? 12 : 6}%/小时`;
  const averageHeight = state.stems.length ? `水草平均成熟度 ${(state.stems.reduce((sum,stem) => sum + stem.maturity,0) / state.stems.length).toFixed(1)}%` : '';
- byId('water').textContent = [state.light < 0 ? '关灯' : `${lamp}灯`, growth, averageHeight, state.plants > 75 ? '水草过密，耗氧增加' : '', minutes ? `生长加速剩 ${minutes} 分钟` : ''].filter(Boolean).join(' · ');
+ byId('water').textContent = [state.light < 0 ? '关灯' : state.light === rainbowMode ? `随机彩灯 · ${lamp}` : `${lamp}灯`, growth, averageHeight, state.plants > 75 ? '水草过密，耗氧增加' : '', minutes ? `生长加速剩 ${minutes} 分钟` : ''].filter(Boolean).join(' · ');
  byId('name').innerHTML = fishIcon(selected) + escapeHtml(fishName(selected));
  byId('bio').textContent = `${profile.kind} · 喜欢${profile.toy} · 爱吃${foods[selected + 1].name} · 偏好 ${preferredTemp(selected).join('–')} °C${fish.away ? ` · 离家原因：${fish.reason}` : ''}`;
  byId('stats').innerHTML = [['饱食', fish.food], ['愉悦', fish.mood]].map(([label,value]) => `<label class="meter">${label}<span>${Math.ceil(value)}%</span><progress max="100" value="${value}"></progress></label>`).join('');
