@@ -53,6 +53,7 @@ dialog::backdrop{background:#050911b8}.dialog-head{display:flex;justify-content:
 .tank-props{position:absolute;inset:0;pointer-events:none}
 .shrimp{position:absolute;width:39px;overflow:visible;z-index:84;pointer-events:none;transform:translate(-50%,-50%) rotate(var(--pitch,0deg)) scaleX(var(--facing,1)) scale(var(--shrimp-scale,1))}
 .shrimp.shell{color:white;opacity:.5;z-index:72}
+.shrimp.shell:not([data-present]){display:none}
 .shrimp-shop-icon{width:46px;height:32px}
 .shop-card{position:relative;min-width:0}
 .shop-card .tile{display:grid;grid-template-rows:38px minmax(2.5em,auto) auto;align-content:center;justify-items:center;width:100%;height:100%;aspect-ratio:auto;min-height:135px;padding:23px 5px 9px}
@@ -347,8 +348,8 @@ function shrimpIcon(className,color) {
 }
 
 function freshState() {
- const stems = [[1,30,88],[1,39,94],[1,47,71],[0,60,78],[0,70,96],[0,81,88],[0,90,72]].map(([color,position,maturity]) => ({color,position,maturity,size:10}));
- return {fish:species.map(() => ({food:85, mood:85, away:false})), clean:80, plants:70,
+ const stems = [[1,30,88],[1,39,94],[1,47,71],[0,60,78],[0,70,96],[0,81,88],[0,90,72]].map(([color,position,maturity]) => ({color,position,maturity}));
+ return {fish:species.map(() => ({food:85, mood:85, away:false})), clean:80, plants:plantCoverage(stems),
   stems, seedStock:[0,0], ownedToys:[5,6,8], rockLayout:true, muted:false, storedFacilities:[], shrimp:[], facilityX:{5:57}, propLayers:{}, darkHours:0, boostUntil:0, boosts:0,
   temp:20, dissolved:8, devices:{oxygen:{on:true,level:1},heater:{on:false,level:1}},
   light:7, stock:foods.map((_, index) => index === 0 ? 5 : 0), credits:18, foodChoice:0, time:Date.now()};
@@ -364,9 +365,9 @@ state.credits ??= 18;
 state.foodChoice ??= 0;
 state.plantColors ??= state.plants > 0 ? [0] : [];
 state.stems ??= state.plantColors.map((color,index) => ({color,slot:2 + index * 3}));
-for (const stem of state.stems) stem.size ??= state.plants / state.stems.length;
 for (const stem of state.stems) stem.maturity ??= clamp((state.plants - 12.5) / 87.5 * 100);
 for (const stem of state.stems) stem.position ??= 6 + stem.slot * 12;
+updatePlantCoverage();
 state.seedStock ??= [0,0];
 state.ownedToys ??= [];
 if (!state.rockLayout) {
@@ -431,13 +432,11 @@ function settleCare(hours,boostHours,protectedFish) {
  const oxygenRate = (oxygen.on ? oxygen.level * 0.9 : 0) - residents * 0.12 - (state.plants > 75 ? 0.3 : 0);
  const oxygenFloor = protectedFish ? Math.min(state.dissolved,3.2) : 0;
  state.dissolved = Math.max(oxygenFloor,Math.min(tankOxygenLimit(state.temp),state.dissolved + hours * oxygenRate));
- if (state.plants > 0) {
-  const previousCoverage = state.plants;
+ if (state.stems.length) {
   const growth = state.dissolved <= 3 ? -hours * 3 : state.light < 0 ? .6 * hours : 6 * (hours + boostHours);
-  state.plants = clamp(state.plants + growth);
   const boostHeight = state.light >= 0 && state.dissolved > 3 ? 36 * boostHours : 0;
   for (const stem of state.stems) stem.maturity = clamp(stem.maturity + growth * 2 + boostHeight);
-  resizeStems(previousCoverage);
+  updatePlantCoverage();
  }
  for (const [index,fish] of state.fish.entries()) {
   if (fish.away) continue;
@@ -456,14 +455,12 @@ function settleCare(hours,boostHours,protectedFish) {
  }
 }
 
-function resizeStems(previousCoverage) {
- if (!state.plants) {
-  state.stems = [];
-  return;
- }
- if (state.plants === previousCoverage) return;
- const total = state.stems.reduce((sum,stem) => sum + stem.size,0);
- for (const stem of state.stems) stem.size *= state.plants / total;
+function plantCoverage(stems) {
+ return stems.reduce((total,stem) => total + stem.maturity,0) / stemLimit;
+}
+
+function updatePlantCoverage() {
+ state.plants = plantCoverage(state.stems);
 }
 
 function save() {
@@ -695,7 +692,7 @@ function paintShrimp(shrimp,index) {
  body.style.setProperty('--pitch',`${shrimp.pitch ?? 0}rad`);
  body.style.setProperty('--facing',-(shrimp.scale ?? shrimp.direction ?? -1));
  body.style.zIndex = shrimp.layer ?? 74;
- shell.hidden = !shrimp.shell;
+ shell.toggleAttribute('data-present',Boolean(shrimp.shell));
  if (shrimp.shell) {
   shell.style.left = `${shrimp.shell.x * 100}%`;
   shell.style.top = `${shrimp.shell.y * 100}%`;
@@ -1262,9 +1259,8 @@ function render() {
  byId('boost').textContent = minutes ? `生长剂生效中（${state.boosts}）` : `使用生长剂（${state.boosts}）`;
  byId('boost').disabled = minutes > 0;
  const growth = !state.stems.length ? '' : state.dissolved <= 3 ? '缺氧，水草正在枯萎' :
-  state.plants >= 100 ?
-   (state.stems.some(stem => stem.maturity < 100) ? '覆盖已满，水草仍在长高' : '覆盖已满，水草已长成') :
-   `水草生长 +${state.light < 0 ? .6 : minutes ? 12 : 6}%/小时`;
+  state.stems.every(stem => stem.maturity >= 100) ? '水草已长成' :
+  `单株成熟度 +${state.light < 0 ? 1.2 : minutes ? 60 : 12}%/小时`;
  const averageHeight = state.stems.length ? `水草平均成熟度 ${(state.stems.reduce((sum,stem) => sum + stem.maturity,0) / state.stems.length).toFixed(1)}%` : '';
  byId('water').textContent = [state.light < 0 ? '关灯' : state.light === rainbowMode ? '随机彩灯' : `${lamp}灯`, growth, averageHeight, state.plants > 75 ? '水草过密，耗氧增加' : '', minutes ? `生长加速剩 ${minutes} 分钟` : ''].filter(Boolean).join(' · ');
  byId('name').innerHTML = fishIcon(selected) + escapeHtml(fishName(selected));
@@ -1342,7 +1338,7 @@ const actions = {
   return '已购买一份水草生长剂。';
  },
  boost() {
-  if (!state.plants || state.light < 0) return '请先种植水草并开灯。';
+  if (!state.stems.length || state.light < 0) return '请先种植水草并开灯。';
   if (state.dissolved <= 3) return '请先提高溶氧，再使用生长剂。';
   if (state.stems.every(stem => stem.maturity >= 100)) return '水草已经长成，暂时不需要生长剂。';
   if (!state.boosts) return '没有生长剂，可以去商店购买。';
@@ -1373,12 +1369,10 @@ const actions = {
  },
  clean() { state.clean = 100; return '鱼缸清理好了。'; },
  trim() {
-  if (!state.plants) return '鱼缸里还没有水草。';
+  if (!state.stems.length) return '鱼缸里还没有水草。';
   const harvest = Math.min(5,2 + Math.floor(Math.random() * 4));
-  const previousCoverage = state.plants;
-  state.plants = clamp(state.plants - 15);
   for (const stem of state.stems) stem.maturity = clamp(stem.maturity - 25);
-  resizeStems(previousCoverage);
+  updatePlantCoverage();
   state.stock[0] += harvest;
   if (!state.plants) state.darkHours = 0;
   return `已修剪水草，获得 ${harvest} 份通用颗粒。`;
@@ -1387,13 +1381,12 @@ const actions = {
   if (!state.seedStock[index]) return '没有这种种子，可以去商店购买。';
   if (state.stems.length >= stemLimit) return '鱼缸最多能种 8 根水草。';
   state.seedStock[index]--;
-  const size = 100 / stemLimit;
   const candidates = Array.from({length:5}, () => 5 + Math.random() * 90);
   const clearance = position => Math.min(100,...state.stems.map(stem => Math.abs(stem.position - position)));
   const position = candidates.reduce((best,candidate) => clearance(candidate) > clearance(best) ? candidate : best);
-  state.stems.push({color:index,position,size,maturity:0});
-  state.plants = clamp(state.plants + size);
-  return `已种下${seeds[index].name}，水草覆盖率增加。`;
+  state.stems.push({color:index,position,maturity:0});
+  updatePlantCoverage();
+  return `已种下${seeds[index].name}，幼苗会逐渐长高。`;
  },
  invite(fish) {
   const [low,high] = preferredTemp(selected);
@@ -1435,7 +1428,7 @@ function buyToy(index) {
 }
 
 function gameRequirement(game) {
- if (toys[game] === null) return state.plants > 0 ? '' : '需要先种植水草';
+ if (toys[game] === null) return state.stems.length ? '' : '需要先种植水草';
  if (state.storedFacilities.includes(game)) return `请从背包摆出${toys[game]}`;
  return state.ownedToys.includes(game) ? '' : `需要购买${toys[game]}`;
 }
