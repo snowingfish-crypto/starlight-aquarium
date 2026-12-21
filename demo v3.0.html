@@ -608,9 +608,7 @@ function swim(now) {
     x = Math.max(0,Math.min(width,foodX - 42));
     y = Math.max(0,Math.min(height,foodY - 25));
    } else if (shells.has(index)) {
-    const shell = shells.get(index);
-    x = Math.max(0,Math.min(width,shell.x - 42));
-    y = Math.max(0,Math.min(height,shell.y - 25));
+    ({x,y} = shells.get(index));
    } else if (ball?.fish === index) {
     x = Math.max(0,Math.min(width,ball.x - button.offsetWidth / 2 + 20 * Math.cos(now / 430)));
     y = Math.max(0,Math.min(height,ball.y - button.offsetHeight / 2 + 16 * Math.sin(now / 550)));
@@ -643,6 +641,7 @@ function swim(now) {
    button.style.zIndex = layerAt(depth);
    button.firstElementChild.style.transform = `rotate(${heading.pitch}rad) scaleX(${heading.scale})`;
   }
+  eatShrimpShells(shells);
   moveToys(now,tank);
   swayPlants(tank);
   moveShrimp(now,tank);
@@ -713,28 +712,68 @@ function shrimpCrawl(phase,start) {
  return .12 * (progress(phase - start) - progress(phase - start - 16));
 }
 
+const shellForagers = new WeakMap();
 function shrimpShellTargets(now,tank) {
  const targets = new Map();
+ const available = new Map();
+ for (const button of byId('swimmers').children) {
+  const index = Number(button.dataset.fish);
+  const fish = state.fish[index];
+  if (positions.has(index) && !fish.away && fish.food < 100 && !(foodTargets.get(index)?.until > now)) available.set(index,button);
+ }
+ function approach(shrimp,button) {
+  const width = button.offsetWidth;
+  const height = button.offsetHeight;
+  return {
+   shrimp,
+   x: Math.max(0,Math.min(tank.clientWidth - width,shrimp.shell.x * tank.clientWidth - width / 2)),
+   y: Math.max(0,Math.min(tank.clientHeight - height,shrimp.shell.y * tank.clientHeight - height / 2))
+  };
+ }
+ const unassigned = [];
  for (const shrimp of state.shrimp) {
   if (!shrimp.visible || !shrimp.shell) continue;
-  const x = shrimp.shell.x * tank.clientWidth;
-  const y = shrimp.shell.y * tank.clientHeight;
+  const index = shellForagers.get(shrimp.shell);
+  if (available.has(index)) {
+   targets.set(index,approach(shrimp,available.get(index)));
+   available.delete(index);
+  } else unassigned.push(shrimp);
+ }
+ for (const shrimp of unassigned) {
   let nearest;
   let distance = Infinity;
-  for (const [index,point] of positions) {
-   if (targets.has(index) || state.fish[index].away || state.fish[index].food >= 100 || foodTargets.get(index)?.until > now) continue;
-   const gap = Math.hypot(point.x + 43 - x,point.y + 25 - y);
-   if (gap < distance) { nearest = index; distance = gap; }
+  let target;
+  for (const [index,button] of available) {
+   const point = positions.get(index);
+   const candidate = approach(shrimp,button);
+   const gap = Math.hypot(point.x - candidate.x,point.y - candidate.y);
+   if (gap < distance) { nearest = index; distance = gap; target = candidate; }
   }
-  if (nearest !== undefined) targets.set(nearest,{x,y});
+  if (nearest !== undefined) {
+   targets.set(nearest,target);
+   available.delete(nearest);
+   shellForagers.set(shrimp.shell,nearest);
+  }
  }
  return targets;
+}
+function eatShrimpShells(targets) {
+ let ateShell = false;
+ for (const [index,{shrimp,x,y}] of targets) {
+  const position = positions.get(index);
+  if (Math.hypot(position.x - x,position.y - y) > 18) continue;
+  const fish = state.fish[index];
+  fish.food = clamp(fish.food + 8);
+  shrimp.shell = undefined;
+  ateShell = true;
+  byId('status').textContent = `${fishName(index)}吃掉了虾壳，饱食增加。`;
+ }
+ if (ateShell) save();
 }
 function moveShrimp(now,tank) {
  const {clientWidth:width,clientHeight:height} = tank;
  if (!width || !height) return;
  const maxSpeed = Math.hypot(.47 * Math.max(0,width - 85),.221 * Math.max(0,height - 50)) / 16;
- let ateShell = false;
  for (const [index,shrimp] of state.shrimp.filter(shrimp => shrimp.visible).entries()) {
   const elapsed = Math.min(50,Math.max(0,now - (shrimpSwimTimes.get(shrimp) ?? now))) / 1000;
   shrimpSwimTimes.set(shrimp,now);
@@ -801,21 +840,8 @@ function moveShrimp(now,tank) {
   const verticalTravel = Math.abs(vertical) >= .015 && (attached || vertical > Math.abs(horizontal) * 2);
   Object.assign(shrimp,swimHeading(resting || verticalTravel ? 0 : horizontal,resting ? 0 : vertical,shrimp,elapsed * 1000,verticalTravel));
   shrimp.layer = climbing ? Number(leaf.style.zIndex) + (route.perch < .55 ? -1 : 1) : route.perch < .55 ? 74 : 83;
-  if (shrimp.shell) {
-   for (const [fish,position] of positions) {
-    const resident = state.fish[fish];
-    if (resident.away || resident.food >= 100) continue;
-    if (Math.hypot(position.x + 43 - shrimp.shell.x * tank.clientWidth,position.y + 25 - shrimp.shell.y * tank.clientHeight) > 40) continue;
-    resident.food = clamp(resident.food + 8);
-    shrimp.shell = undefined;
-    ateShell = true;
-    byId('status').textContent = `${fishName(fish)}吃掉了虾壳，饱食增加。`;
-    break;
-   }
-  }
   paintShrimp(shrimp,index);
  }
- if (ateShell) save();
 }
 
 function renderInventory() {
