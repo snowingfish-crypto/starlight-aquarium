@@ -559,6 +559,7 @@ function swim(now) {
  const reacting = knock && now - knock.start < 2000;
  if (!document.hidden) {
   const tank = byId('tank');
+  sinkShrimpShells(now,tank);
   const ball = reacting ? null : bubbleBallTarget(now,tank);
   const shells = reacting ? new Map() : shrimpShellTargets(now,tank);
   const door = facilityPlaced(4) && !reacting ? byId('tank-props').querySelector('[data-door]') : null;
@@ -713,6 +714,49 @@ function shrimpCrawl(phase,start) {
 }
 
 const shellForagers = new WeakMap();
+const shellSinking = new WeakMap();
+function sinkShrimpShells(now,tank) {
+ const shells = state.shrimp.filter(shrimp => shrimp.visible && shrimp.shell);
+ if (!shells.length || !tank.clientWidth || !tank.clientHeight) return;
+ const rect = tank.getBoundingClientRect();
+ const floor = byId('sand').getBoundingClientRect().top - rect.top;
+ let leaves;
+ for (const shrimp of shells) {
+  const shell = shrimp.shell;
+  const motion = shellSinking.get(shell) ?? {time:now,speed:0};
+  shellSinking.set(shell,motion);
+  const dt = Math.min(.05,Math.max(0,(now - motion.time) / 1000));
+  motion.time = now;
+  const radius = 8 * shrimp.size;
+  const x = Math.max(radius,Math.min(tank.clientWidth - radius,shell.x * tank.clientWidth));
+  const y = shell.y * tank.clientHeight;
+  // Gravity accelerates the shell until water drag limits its speed.
+  motion.speed += (42 - motion.speed) * (1 - Math.exp(-dt * 3));
+  let next = Math.min(floor - radius,y + motion.speed * dt);
+  const resting = motion.leaf?.isConnected && motion.leaf.getBoundingClientRect();
+  if (resting && resting.left <= rect.left + x && resting.right >= rect.left + x &&
+      Math.abs(resting.top - rect.top - radius - y) < 8) {
+   next = resting.top - rect.top - radius;
+   motion.speed = 0;
+  } else {
+   motion.leaf = null;
+   if (next >= y) {
+    leaves ??= [...byId('plants').querySelectorAll('.plant-stem path[fill]:not([fill="none"])')]
+     .map(leaf => ({leaf,box:leaf.getBoundingClientRect()}));
+    for (const {leaf,box} of leaves) {
+     const surface = box.top - rect.top - radius;
+     if (box.left <= rect.left + x && box.right >= rect.left + x && surface >= y - 2 && surface <= next) {
+      next = surface;
+      motion.leaf = leaf;
+     }
+    }
+   }
+   if (motion.leaf || next === floor - radius) motion.speed = 0;
+  }
+  shell.x = x / tank.clientWidth;
+  shell.y = Math.max(radius,next) / tank.clientHeight;
+ }
+}
 function shrimpShellTargets(now,tank) {
  const targets = new Map();
  const available = new Map();
